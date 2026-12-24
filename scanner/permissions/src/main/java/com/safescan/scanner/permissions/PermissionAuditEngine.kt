@@ -23,8 +23,12 @@ class PermissionAuditEngine @Inject constructor(
             manager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
         }
 
-        val requested = packageInfo.requestedPermissions.orEmpty()
-        val flags = packageInfo.requestedPermissionsFlags.orEmpty()
+        val requested = packageInfo.requestedPermissions?.toList() ?: emptyList()
+        // Android API stubs can expose the flags array with differing numeric wrappers.
+        // Convert each value explicitly before applying PackageInfo's bit mask.
+        val flags = packageInfo.requestedPermissionsFlags
+            ?.map { it.toString().toIntOrNull() ?: 0 }
+            ?: emptyList()
         val findings = requested.mapIndexedNotNull { index, permission ->
             PermissionRiskClassifier.classify(permission)?.let { finding ->
                 finding.copy(
@@ -40,7 +44,7 @@ class PermissionAuditEngine @Inject constructor(
             findings = findings,
             requestedPermissionCount = requested.size,
             grantedPermissionCount = flags.count {
-                it and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+                (it and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
             }
         )
     }
