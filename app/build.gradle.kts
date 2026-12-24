@@ -48,6 +48,7 @@ dependencies {
     implementation(project(":scanner:hash"))
     implementation(project(":scanner:detection"))
     implementation(project(":scanner:scan"))
+    implementation(project(":scanner:permissions"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
