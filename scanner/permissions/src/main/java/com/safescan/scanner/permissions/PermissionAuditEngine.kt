@@ -28,8 +28,8 @@ class PermissionAuditEngine @Inject constructor(
         val findings = requested.mapIndexedNotNull { index, permission ->
             PermissionRiskClassifier.classify(permission)?.let { finding ->
                 finding.copy(
-                    granted = flags.getOrNull(index)
-                        ?.and(PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+                    granted = ((flags.getOrNull(index) ?: 0) and
+                        PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
                 )
             }
         }
