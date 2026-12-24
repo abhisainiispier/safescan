@@ -15,6 +15,8 @@ import com.safescan.scanner.permissions.PermissionAuditEngine
 import com.safescan.scanner.scan.InstalledAppSource
 import com.safescan.scanner.scan.SafDocumentTreeWalker
 import com.safescan.scanner.scan.ScanCoordinator
+import com.safescan.scanner.scan.ThreatActionHandler
+import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.scanner.scan.ScanProgress
 import com.safescan.ui.DashboardScanState
 import com.safescan.ui.SafeScanApp
@@ -32,6 +34,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var historyRepository: ScanHistoryRepository
     @Inject lateinit var installedAppSource: InstalledAppSource
     @Inject lateinit var scanCoordinator: ScanCoordinator
+    @Inject lateinit var threatActionHandler: ThreatActionHandler
     @Inject lateinit var documentTreeWalker: SafDocumentTreeWalker
     @Inject lateinit var permissionAuditEngine: PermissionAuditEngine
 
@@ -59,7 +62,8 @@ class MainActivity : ComponentActivity() {
                         permissionAudits = currentAudits,
                         onQuickScan = ::startQuickScan,
                         onFileScan = { folderPicker.launch(null) },
-                        onPermissionAudit = ::startPermissionAudit
+                        onPermissionAudit = ::startPermissionAudit,
+                        onFindingAction = ::performFindingAction
                     )
                 }
             }
@@ -115,6 +119,29 @@ class MainActivity : ComponentActivity() {
                 errors = progress.errors,
                 message = "Checked ${progress.scanned} items. ${progress.detections} confirmed matches; ${progress.errors} item(s) could not be fully scanned."
             )
+        }
+    }
+
+    private fun performFindingAction(finding: ScanFindingEntity) {
+        lifecycleScope.launch {
+            try {
+                val packageName = finding.packageName
+                if (!packageName.isNullOrBlank()) {
+                    threatActionHandler.requestUninstall(packageName)
+                    historyRepository.updateFindingAction(finding.findingId, "UNINSTALL_REQUESTED")
+                } else {
+                    val rawUri = finding.documentUri ?: throw IllegalArgumentException("No document URI is available.")
+                    val deleted = withContext(Dispatchers.IO) {
+                        threatActionHandler.deleteSelectedDocument(Uri.parse(rawUri))
+                    }
+                    historyRepository.updateFindingAction(finding.findingId, if (deleted) "FILE_DELETED" else "DELETE_NOT_COMPLETED")
+                    mutableScanState.value = mutableScanState.value.copy(
+                        message = if (deleted) "The document provider accepted the file deletion." else "The document provider did not delete the file."
+                    )
+                }
+            } catch (error: Exception) {
+                mutableScanState.value = mutableScanState.value.copy(message = "Action could not be completed: " + (error.message ?: "unknown error"))
+            }
         }
     }
 
