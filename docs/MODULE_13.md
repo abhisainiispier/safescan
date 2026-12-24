@@ -19,7 +19,7 @@ The public key must be obtained and independently verified from the feed publish
 The updater rejects updates whose local clock timestamp is not newer than the newest signature timestamp in the database. This is a basic local rollback guard, not a signed feed-version protocol; a production feed should include a signed monotonically increasing version and expiry metadata. Keep the prior source data intact on all verification or parsing failures.
 
 ## Scheduling
-Call `SignatureUpdateScheduler.schedule(applicationContext)` after WorkManager/Hilt initialization. It is not enabled automatically in this commit because publisher endpoints and a trusted public key have not yet been supplied.
+The application schedules unique 24-hour periodic work on startup when all three release configuration values are present. WorkManager requires network connectivity. The Settings screen displays the locally stored accepted version and last successful update time.
 
 ## Validation
 The module is committed. Gradle tests and Android device validation have not been run.
