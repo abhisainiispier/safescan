@@ -17,3 +17,9 @@
 
 ## Validation
 Source and worker scheduling tests still need device/instrumented validation. Gradle build and tests have not been run in this environment.
+
+## Integration details
+- WorkManager is configured with HiltWorkerFactory from SafeScanApplication.
+- Its default AndroidX Startup initializer is removed so the Hilt-aware configuration is used.
+- The package receiver is declared in the scanner module manifest for PACKAGE_ADDED and PACKAGE_REPLACED with the package data scheme.
+- Work is scheduled with exponential backoff and a per-package unique-work name.
