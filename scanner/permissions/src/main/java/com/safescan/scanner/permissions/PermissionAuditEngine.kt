@@ -1,0 +1,47 @@
+package com.safescan.scanner.permissions
+
+import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+
+class PermissionAuditEngine @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
+    @Suppress("DEPRECATION")
+    fun audit(packageName: String, appName: String): AppPermissionAudit {
+        require(packageName.isNotBlank()) { "packageName must not be blank" }
+        val manager = context.packageManager
+        val packageInfo: PackageInfo = if (Build.VERSION.SDK_INT >= 33) {
+            manager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+            )
+        } else {
+            manager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        }
+
+        val requested = packageInfo.requestedPermissions.orEmpty()
+        val flags = packageInfo.requestedPermissionsFlags.orEmpty()
+        val findings = requested.mapIndexedNotNull { index, permission ->
+            PermissionRiskClassifier.classify(permission)?.let { finding ->
+                finding.copy(
+                    granted = flags.getOrNull(index)
+                        ?.and(PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+                )
+            }
+        }
+
+        return AppPermissionAudit(
+            packageName = packageName,
+            appName = appName,
+            findings = findings,
+            requestedPermissionCount = requested.size,
+            grantedPermissionCount = flags.count {
+                it and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
+            }
+        )
+    }
+}
