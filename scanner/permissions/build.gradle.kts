@@ -5,7 +5,11 @@ plugins {
 }
 android {
     namespace = "com.safescan.scanner.permissions"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig { minSdk = 29; consumerProguardFiles("consumer-rules.pro") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
