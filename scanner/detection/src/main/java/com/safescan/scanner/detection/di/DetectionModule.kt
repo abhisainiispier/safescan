@@ -1,7 +1,9 @@
 package com.safescan.scanner.detection.di
 
 import com.safescan.core.database.dao.MalwareSignatureDao
+import com.safescan.scanner.detection.SignatureFeedParser
 import com.safescan.scanner.detection.SignatureLookup
+import com.safescan.scanner.detection.SignedFeedVerifier
 import com.safescan.scanner.detection.ThreatMatch
 import dagger.Module
 import dagger.Provides
@@ -21,4 +23,12 @@ object DetectionModule {
                     ThreatMatch(it.sha256, it.threatName, it.source, it.confidence)
                 }
         }
+
+    @Provides
+    @Singleton
+    fun provideSignatureFeedParser(): SignatureFeedParser = SignatureFeedParser()
+
+    @Provides
+    @Singleton
+    fun provideSignedFeedVerifier(): SignedFeedVerifier = SignedFeedVerifier()
 }
