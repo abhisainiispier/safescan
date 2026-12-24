@@ -1,0 +1,83 @@
+package com.safescan.scanner.scan
+
+import android.content.ContentResolver
+import android.database.Cursor
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import java.util.ArrayDeque
+import javax.inject.Inject
+
+/**
+ * Enumerates regular files below a user-selected SAF tree.
+ * Providers may expose virtual or unreadable documents; those are left for the
+ * scan coordinator to report as NOT_SCANNED if the caller includes them.
+ */
+class SafDocumentTreeWalker @Inject constructor() {
+    fun listFiles(
+        resolver: ContentResolver,
+        treeUri: Uri,
+        maxDepth: Int = DEFAULT_MAX_DEPTH,
+        maxDocuments: Int = DEFAULT_MAX_DOCUMENTS
+    ): List<SelectedDocument> {
+        require(maxDepth >= 0) { "maxDepth must not be negative" }
+        require(maxDocuments > 0) { "maxDocuments must be positive" }
+        require(DocumentsContract.isTreeUri(treeUri)) { "A SAF tree URI is required" }
+
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val queue = ArrayDeque<Node>()
+        queue.add(Node(rootId, 0))
+        val visited = HashSet<String>()
+        val results = ArrayList<SelectedDocument>()
+
+        while (queue.isNotEmpty() && results.size < maxDocuments) {
+            val node = queue.removeFirst()
+            if (!visited.add(node.documentId) || node.depth > maxDepth) continue
+
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri,
+                node.documentId
+            )
+            resolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext() && results.size < maxDocuments) {
+                    val id = cursor.getStringOrNull(
+                        cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    ) ?: continue
+                    val name = cursor.getStringOrNull(
+                        cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    ) ?: id
+                    val mime = cursor.getStringOrNull(
+                        cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    )
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (node.depth < maxDepth) queue.add(Node(id, node.depth + 1))
+                    } else {
+                        val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                        results.add(SelectedDocument(documentUri, name))
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    private data class Node(val documentId: String, val depth: Int)
+
+    private fun Cursor.getStringOrNull(index: Int): String? =
+        if (index >= 0 && !isNull(index)) getString(index) else null
+
+    companion object {
+        const val DEFAULT_MAX_DEPTH = 32
+        const val DEFAULT_MAX_DOCUMENTS = 20_000
+    }
+}
