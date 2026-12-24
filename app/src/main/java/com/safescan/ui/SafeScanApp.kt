@@ -38,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.safescan.scanner.detection.SignatureUpdateConfig
+import com.safescan.scanner.detection.SignatureUpdateState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
@@ -105,11 +108,7 @@ fun SafeScanApp(
                 onPermissionAudit = onPermissionAudit
             )
             AppTab.HISTORY -> HistoryScreen(history, innerPadding) { pendingFinding = it }
-            AppTab.SETTINGS -> PlaceholderScreen(
-                "Settings",
-                "Privacy, scan scheduling and signature settings will appear here.",
-                innerPadding
-            )
+            AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
     }
     pendingFinding?.let { finding ->
@@ -260,5 +259,54 @@ private fun PlaceholderScreen(title: String, message: String, contentPadding: Pa
     Column(Modifier.fillMaxSize().padding(contentPadding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+@Composable
+private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
+    val context = LocalContext.current
+    val state = remember(context) { SignatureUpdateState(context) }
+    val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
+        SignatureUpdateConfig.SIGNATURE_URL.isNotBlank() &&
+        SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isNotBlank()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(contentPadding),
+        contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Malware signatures", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(if (configured) "Signed feed configuration detected." else "Signature updates are not configured yet.")
+                    Text("Automatic schedule: every 24 hours when configured and network is available.")
+                    Text("Last accepted feed version: ${state.lastVersion}")
+                    Text(
+                        if (state.lastSuccessfulAt > 0L) "Last successful update: ${formatTimestamp(state.lastSuccessfulAt)}"
+                        else "No successful signature update recorded."
+                    )
+                    Text(
+                        "Feed source: ${SignatureUpdateConfig.SOURCE_ID}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "A missing signature match does not prove an app or file is safe.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        item {
+            Text(
+                "Updates are accepted only when the detached signature is valid, the signed feed is not expired, and its version is newer than the last accepted version.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
