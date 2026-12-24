@@ -1,0 +1,172 @@
+package com.safescan.scanner.scan
+
+import android.content.ContentResolver
+import com.safescan.core.database.dao.ScanFindingDao
+import com.safescan.core.database.dao.ScanSessionDao
+import com.safescan.core.database.entity.ScanFindingEntity
+import com.safescan.core.database.entity.ScanSessionEntity
+import com.safescan.scanner.detection.HashVerdict
+import com.safescan.scanner.detection.MalwareDetectionEngine
+import com.safescan.scanner.hash.ApkHashing
+import com.safescan.scanner.hash.Sha256Hasher
+import java.util.UUID
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
+
+/**
+ * Executes scans over explicitly supplied inputs. It records only confirmed
+ * signature matches as MALICIOUS; inaccessible/failed inputs are NOT_SCANNED.
+ * NO_KNOWN_MATCH is not a guarantee that an item is safe.
+ */
+class ScanCoordinator @Inject constructor(
+    private val sessionDao: ScanSessionDao,
+    private val findingDao: ScanFindingDao,
+    private val apkHashing: ApkHashing,
+    private val hasher: Sha256Hasher,
+    private val detectionEngine: MalwareDetectionEngine
+) {
+    fun quickScan(apps: List<InstalledApk>): Flow<ScanProgress> =
+        scanApps(apps)
+
+    fun fileScan(
+        contentResolver: ContentResolver,
+        documents: List<SelectedDocument>
+    ): Flow<ScanProgress> = flow {
+        val scanId = UUID.randomUUID().toString()
+        val started = System.currentTimeMillis()
+        sessionDao.insertOrReplace(
+            ScanSessionEntity(scanId, ScanKind.FILE.databaseValue, started, status = "RUNNING")
+        )
+        emit(ScanProgress.Started(scanId, documents.size))
+        var scanned = 0
+        var detections = 0
+        var errors = 0
+
+        for ((index, document) in documents.withIndex()) {
+            try {
+                val hash = hasher.hashUri(contentResolver, document.uri)
+                val risk = when (val verdict = detectionEngine.check(hash.sha256)) {
+                    is HashVerdict.KnownThreat -> {
+                        detections++
+                        findingDao.insert(
+                            ScanFindingEntity(
+                                scanId = scanId,
+                                itemType = "FILE",
+                                displayName = document.displayName,
+                                documentUri = document.uri.toString(),
+                                sha256 = hash.sha256,
+                                riskLevel = "MALICIOUS",
+                                reason = "SHA-256 matched signature: ${verdict.match.threatName}",
+                                detectedAtEpochMillis = System.currentTimeMillis()
+                            )
+                        )
+                        ScanRisk.MALICIOUS
+                    }
+                    HashVerdict.NoKnownMatch -> ScanRisk.NO_KNOWN_MATCH
+                    is HashVerdict.InvalidHash -> ScanRisk.NOT_SCANNED
+                }
+                scanned++
+                emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, risk))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errors++
+                findingDao.insert(
+                    ScanFindingEntity(
+                        scanId = scanId,
+                        itemType = "FILE",
+                        displayName = document.displayName,
+                        documentUri = document.uri.toString(),
+                        riskLevel = "NOT_SCANNED",
+                        reason = "Could not read or analyse this document: ${error.javaClass.simpleName}",
+                        detectedAtEpochMillis = System.currentTimeMillis()
+                    )
+                )
+                emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, ScanRisk.NOT_SCANNED))
+            }
+        }
+        finish(scanId, scanned, detections, errors)
+        emit(ScanProgress.Finished(scanId, scanned, detections, errors))
+    }
+
+    private fun scanApps(apps: List<InstalledApk>): Flow<ScanProgress> = flow {
+        val scanId = UUID.randomUUID().toString()
+        sessionDao.insertOrReplace(
+            ScanSessionEntity(scanId, ScanKind.QUICK.databaseValue, System.currentTimeMillis(), status = "RUNNING")
+        )
+        emit(ScanProgress.Started(scanId, apps.size))
+        var scanned = 0
+        var detections = 0
+        var errors = 0
+
+        for ((index, app) in apps.withIndex()) {
+            try {
+                require(app.apkPaths.isNotEmpty()) { "No readable APK paths were provided" }
+                val report = apkHashing.hashApkSet(app.packageName, app.apkPaths)
+                var appRisk = ScanRisk.NO_KNOWN_MATCH
+                for (apk in report.files) {
+                    when (val verdict = detectionEngine.check(apk.sha256)) {
+                        is HashVerdict.KnownThreat -> {
+                            appRisk = ScanRisk.MALICIOUS
+                            detections++
+                            findingDao.insert(
+                                ScanFindingEntity(
+                                    scanId = scanId,
+                                    itemType = "APP_APK",
+                                    displayName = app.displayName,
+                                    packageName = app.packageName,
+                                    sha256 = apk.sha256,
+                                    riskLevel = "MALICIOUS",
+                                    reason = "APK SHA-256 matched signature: ${verdict.match.threatName}",
+                                    detectedAtEpochMillis = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                        HashVerdict.NoKnownMatch -> Unit
+                        is HashVerdict.InvalidHash -> {
+                            appRisk = ScanRisk.NOT_SCANNED
+                            errors++
+                        }
+                    }
+                }
+                scanned++
+                emit(ScanProgress.ItemCompleted(scanId, index + 1, apps.size, app.displayName, appRisk))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                errors++
+                findingDao.insert(
+                    ScanFindingEntity(
+                        scanId = scanId,
+                        itemType = "APP",
+                        displayName = app.displayName,
+                        packageName = app.packageName,
+                        riskLevel = "NOT_SCANNED",
+                        reason = "Could not read or analyse this app: ${error.javaClass.simpleName}",
+                        detectedAtEpochMillis = System.currentTimeMillis()
+                    )
+                )
+                emit(ScanProgress.ItemCompleted(scanId, index + 1, apps.size, app.displayName, ScanRisk.NOT_SCANNED))
+            }
+        }
+        finish(scanId, scanned, detections, errors)
+        emit(ScanProgress.Finished(scanId, scanned, detections, errors))
+    }
+
+    private suspend fun finish(scanId: String, scanned: Int, detections: Int, errors: Int) {
+        val session = sessionDao.findById(scanId) ?: return
+        sessionDao.insertOrReplace(
+            session.copy(
+                completedAtEpochMillis = System.currentTimeMillis(),
+                status = if (errors == 0) "COMPLETED" else "COMPLETED_WITH_ERRORS",
+                scannedItemCount = scanned,
+                detectionCount = detections,
+                errorMessage = if (errors > 0) "$errors item(s) could not be fully scanned" else null
+            )
+        )
+    }
+}
