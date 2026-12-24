@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.scanner.permissions.AppPermissionAudit
 import com.safescan.scanner.permissions.PermissionAuditEngine
@@ -52,8 +53,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            val currentScan = androidx.lifecycle.compose.collectAsStateWithLifecycle(scanState).value
-            val currentAudits = androidx.lifecycle.compose.collectAsStateWithLifecycle(audits).value
+            val currentScan = scanState.collectAsStateWithLifecycle().value
+            val currentAudits = audits.collectAsStateWithLifecycle().value
             SafeScanTheme {
                 Surface {
                     SafeScanApp(
