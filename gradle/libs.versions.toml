@@ -2,7 +2,7 @@
 agp = "9.5.0"
 kotlin = "2.2.10"
 ksp = "2.2.10-2.0.2"
-hilt = "2.57.2"
+hilt = "2.60.1"
 room = "2.8.5"
 coroutines = "1.10.2"
 composeBom = "2026.12.00"
