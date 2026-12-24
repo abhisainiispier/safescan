@@ -18,6 +18,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:database"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
 
