@@ -18,3 +18,4 @@ rootProject.name = "SafeScan"
 include(":app")
 include(":core:database")
 include(":scanner:hash")
+include(":scanner:detection")
