@@ -15,6 +15,9 @@ interface ScanFindingDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(findings: List<ScanFindingEntity>)
 
+    @Query("SELECT * FROM scan_findings ORDER BY detectedAtEpochMillis DESC")
+    fun observeAll(): Flow<List<ScanFindingEntity>>
+
     @Query("SELECT * FROM scan_findings WHERE scanId = :scanId ORDER BY detectedAtEpochMillis DESC")
     fun observeForScan(scanId: String): Flow<List<ScanFindingEntity>>
 
