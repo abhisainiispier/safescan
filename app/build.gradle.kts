@@ -53,6 +53,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":scanner:hash"))
     implementation(project(":scanner:detection"))
+    implementation(project(":scanner:scan"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
