@@ -33,22 +33,31 @@ class SignatureUpdateWorker @AssistedInject constructor(
             val detachedSignature = downloadHttps(
                 SignatureUpdateConfig.SIGNATURE_URL,
                 SignatureUpdateConfig.MAX_SIGNATURE_BYTES
-            ).toString(Charsets.US_ASCII)
+            ).toString(Charsets.US_ASCII).trim()
 
             if (!verifier.verify(feed, detachedSignature, SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64)) {
                 return@withContext Result.failure()
             }
 
             val now = System.currentTimeMillis()
-            val lastUpdate = signatureDao.latestUpdateTime() ?: 0L
-            if (now <= lastUpdate) return@withContext Result.success()
-
             val feedText = feed.toString(Charsets.UTF_8)
-            val parsed = parser.parse(feedText, SignatureUpdateConfig.SOURCE_ID, now)
+            val metadata = SignedFeedMetadata.parse(feedText)
+            val state = SignatureUpdateState(applicationContext)
+
+            if (metadata.expiresAtEpochMillis <= now) return@withContext Result.failure()
+            // Reject releases dated more than 24 hours ahead of the device clock.
+            if (metadata.generatedAtEpochMillis > now + FUTURE_CLOCK_TOLERANCE_MS) {
+                return@withContext Result.failure()
+            }
+            if (metadata.version <= state.lastVersion ||
+                metadata.generatedAtEpochMillis < state.lastGeneratedAt
+            ) return@withContext Result.success()
+
+            val parsed = parser.parse(feedText, SignatureUpdateConfig.SOURCE_ID, metadata.generatedAtEpochMillis)
             if (parsed.isEmpty()) return@withContext Result.failure()
 
-            // Parsing and signature verification complete before the transactional replacement.
             signatureDao.replaceSource(SignatureUpdateConfig.SOURCE_ID, parsed)
+            state.recordSuccess(metadata.version, metadata.generatedAtEpochMillis, now)
             Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -81,9 +90,14 @@ class SignatureUpdateWorker @AssistedInject constructor(
                     output.write(buffer, 0, read)
                 }
             }
+            require(output.size() > 0) { "Feed is empty." }
             return output.toByteArray()
         } finally {
             connection.disconnect()
         }
+    }
+
+    private companion object {
+        const val FUTURE_CLOCK_TOLERANCE_MS = 24 * 60 * 60 * 1000L
     }
 }
