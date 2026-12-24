@@ -17,8 +17,11 @@ dependencies {
     implementation(project(":scanner:hash"))
     implementation(project(":scanner:detection"))
     implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }
