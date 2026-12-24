@@ -4,7 +4,11 @@ plugins {
 
 android {
     namespace = "com.safescan.scanner.hash"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         minSdk = 29
