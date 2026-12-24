@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
 import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.scanner.permissions.AppPermissionAudit
@@ -66,13 +69,15 @@ fun SafeScanApp(
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
     onFileScan: () -> Unit,
-    onPermissionAudit: () -> Unit
+    onPermissionAudit: () -> Unit,
+    onFindingAction: (ScanFindingEntity) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
     val activeTab = AppTab.valueOf(selectedTab)
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val history by historyRepository.observeHistory().collectAsStateWithLifecycle(initialValue = emptyList())
+    var pendingFinding by remember { mutableStateOf<ScanFindingEntity?>(null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("SafeScan", fontWeight = FontWeight.Bold) }) },
@@ -99,13 +104,27 @@ fun SafeScanApp(
                 onFileScan = onFileScan,
                 onPermissionAudit = onPermissionAudit
             )
-            AppTab.HISTORY -> HistoryScreen(history, innerPadding)
+            AppTab.HISTORY -> HistoryScreen(history, innerPadding) { pendingFinding = it }
             AppTab.SETTINGS -> PlaceholderScreen(
                 "Settings",
                 "Privacy, scan scheduling and signature settings will appear here.",
                 innerPadding
             )
         }
+    }
+    pendingFinding?.let { finding ->
+        val isApp = !finding.packageName.isNullOrBlank()
+        AlertDialog(
+            onDismissRequest = { pendingFinding = null },
+            title = { Text(if (isApp) "Request app uninstall?" else "Delete selected file?") },
+            text = { Text(if (isApp) "Android will show its system uninstall confirmation. SafeScan cannot silently uninstall apps." else "The selected document provider will be asked to delete this file. This may not be reversible.") },
+            confirmButton = {
+                TextButton(onClick = { onFindingAction(finding); pendingFinding = null }) {
+                    Text(if (isApp) "Continue to uninstall" else "Delete file")
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingFinding = null }) { Text("Cancel") } }
+        )
     }
 }
 
@@ -194,7 +213,7 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: PaddingValues) {
+private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: PaddingValues, onFindingAction: (ScanFindingEntity) -> Unit) {
     if (history.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(contentPadding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Scan history", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -216,7 +235,16 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
                     Text("Status: ${entry.session.status}")
                     Text("Items scanned: ${entry.session.scannedItemCount}  •  Detections: ${entry.session.detectionCount}")
                     entry.findings.forEach { finding ->
-                        Text("• ${finding.displayName} — ${finding.riskLevel}: ${finding.reason}", style = MaterialTheme.typography.bodySmall)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("• ${finding.displayName} — ${finding.riskLevel}: ${finding.reason}", style = MaterialTheme.typography.bodySmall)
+                            if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
+                                OutlinedButton(onClick = { onFindingAction(finding) }) {
+                                    Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
+                                }
+                            } else if (finding.actionTaken != null) {
+                                Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 }
             }
