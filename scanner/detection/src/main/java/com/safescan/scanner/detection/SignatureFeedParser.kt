@@ -12,9 +12,10 @@ class SignatureFeedParser {
         val seen = HashSet<String>()
 
         text.lineSequence().forEachIndexed { index, raw ->
-            val line = raw.trim()
-            if (line.isEmpty() || line.startsWith("#")) return@forEachIndexed
-            val fields = line.split('\t')
+            // Preserve trailing tab fields: the fourth TSV column may be intentionally empty.
+            val line = raw.trimEnd('\r')
+            if (line.isBlank() || line.trimStart().startsWith("#")) return@forEachIndexed
+            val fields = line.split('\t', limit = 4)
             require(fields.size == 4) { "Invalid field count on line ${index + 1}" }
             val hash = Sha256Format.normalize(fields[0].trim())
                 ?: throw IllegalArgumentException("Invalid SHA-256 on line ${index + 1}")
