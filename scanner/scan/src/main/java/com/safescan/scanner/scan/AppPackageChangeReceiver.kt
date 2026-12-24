@@ -1,0 +1,44 @@
+package com.safescan.scanner.scan
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
+
+/**
+ * Receives package add/replace notifications and quickly hands work to
+ * WorkManager. The receiver does not hash APKs on the broadcast thread.
+ */
+class AppPackageChangeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_PACKAGE_ADDED &&
+            action != Intent.ACTION_PACKAGE_REPLACED
+        ) return
+
+        val packageName = intent.data?.schemeSpecificPart
+            ?.takeIf { it.isNotBlank() } ?: return
+
+        if (packageName == context.packageName) return
+
+        val request = OneTimeWorkRequestBuilder<InstalledAppScanWorker>()
+            .setInputData(Data.Builder().putString(InstalledAppScanWorker.KEY_PACKAGE_NAME, packageName).build())
+            .setBackoffCriteria(
+                androidx.work.BackoffPolicy.EXPONENTIAL,
+                30,
+                TimeUnit.SECONDS
+            )
+            .addTag(InstalledAppScanWorker.TAG)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "installed-app-scan:$packageName",
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+}
