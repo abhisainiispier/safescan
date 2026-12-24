@@ -5,12 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.Surface
+import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.ui.SafeScanApp
 import com.safescan.ui.theme.SafeScanTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var historyRepository: ScanHistoryRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -18,7 +22,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SafeScanTheme {
                 Surface {
-                    SafeScanApp()
+                    SafeScanApp(historyRepository = historyRepository)
                 }
             }
         }
