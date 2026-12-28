@@ -1,0 +1,51 @@
+name: Build SafeScan malware definitions
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build combined Android hash feed
+        env:
+          AUTHKEY: ${{ secrets.AUTHKEY }}
+          DROIDWARE_CSV: data/Droidware_Android_Malware_Dataset.csv
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: python scripts/build_signature_feed.py
+
+      - name: Sign feed with RSA-SHA256
+        env:
+          FEED_SIGNING_PRIVATE_KEY: ${{ secrets.FEED_SIGNING_PRIVATE_KEY }}
+        run: |
+          test -n "$FEED_SIGNING_PRIVATE_KEY" || { echo "FEED_SIGNING_PRIVATE_KEY secret is missing"; exit 1; }
+          printf '%s\n' "$FEED_SIGNING_PRIVATE_KEY" > "$RUNNER_TEMP/feed-private.pem"
+          chmod 600 "$RUNNER_TEMP/feed-private.pem"
+          openssl pkey -in "$RUNNER_TEMP/feed-private.pem" -noout
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/feed-private.pem" -out public/signatures.sig public/signatures.tsv
+          base64 -w 0 public/signatures.sig > public/signatures.sig.b64
+          rm -f "$RUNNER_TEMP/feed-private.pem" public/signatures.sig
+
+      - name: Publish signed feed to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./public
+          force_orphan: true
+          commit_message: "Publish SafeScan definitions"
