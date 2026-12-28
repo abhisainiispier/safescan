@@ -162,7 +162,8 @@ private fun HomeScreen(
     scanState: DashboardScanState,
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
-    onFileScan: () -> Unit,
+    onFolderScan: () -> Unit,
+    onIndividualFileScan: () -> Unit,
     onPermissionAudit: () -> Unit
 ) {
     LazyColumn(
@@ -230,7 +231,9 @@ private fun HomeScreen(
                 )
             }
         }
-                ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.ManageSearch, title = "Select individual files", subtitle = "Choose one or more files to scan", onClick = onIndividualFileScan, enabled = !scanState.running)
+        item {
+            ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.ManageSearch, title = "Select individual files", subtitle = "Choose one or more files to scan", onClick = onIndividualFileScan, enabled = !scanState.running)
+        }
         item {
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
