@@ -2,6 +2,7 @@ package com.safescan
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -48,6 +49,10 @@ class MainActivity : ComponentActivity() {
         if (uri != null) startFolderScan(uri)
     }
 
+    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) startSelectedFileScan(uris)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -62,7 +67,8 @@ class MainActivity : ComponentActivity() {
                         scanState = currentScan,
                         permissionAudits = currentAudits,
                         onQuickScan = ::startQuickScan,
-                        onFileScan = { folderPicker.launch(null) },
+                        onFolderScan = { folderPicker.launch(null) },
+                        onIndividualFileScan = { filePicker.launch(arrayOf("*/*")) },
                         onPermissionAudit = ::startPermissionAudit,
                         onFindingAction = ::performFindingAction
                     )
@@ -96,6 +102,33 @@ class MainActivity : ComponentActivity() {
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(title = "File scan could not start", message = error.message ?: "Unexpected scan error")
+            }
+        }
+    }
+
+    private fun startSelectedFileScan(uris: List<Uri>) {
+        if (mutableScanState.value.running) return
+        lifecycleScope.launch {
+            mutableScanState.value = DashboardScanState(running = true, title = "Preparing file scan")
+            try {
+                val documents = withContext(Dispatchers.IO) {
+                    uris.map { uri ->
+                        runCatching {
+                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            } ?: uri.lastPathSegment ?: "Selected file"
+                        com.safescan.scanner.scan.SelectedDocument(uri, name)
+                    }
+                }
+                scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
+            } catch (error: Exception) {
+                mutableScanState.value = DashboardScanState(
+                    title = "File scan could not start",
+                    message = error.message ?: "Unexpected scan error"
+                )
             }
         }
     }
