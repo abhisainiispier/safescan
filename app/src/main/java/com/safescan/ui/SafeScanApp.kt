@@ -92,7 +92,8 @@ fun SafeScanApp(
     scanState: DashboardScanState,
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
-    onFileScan: () -> Unit,
+    onFolderScan: () -> Unit,
+    onIndividualFileScan: () -> Unit,
     onPermissionAudit: () -> Unit,
     onFindingAction: (ScanFindingEntity) -> Unit
 ) {
@@ -133,7 +134,7 @@ fun SafeScanApp(
         }
     ) { innerPadding ->
         when (activeTab) {
-            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onFileScan, onPermissionAudit)
+            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onFolderScan, onIndividualFileScan, onPermissionAudit)
             AppTab.HISTORY -> HistoryScreen(history, innerPadding) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
@@ -224,11 +225,12 @@ private fun HomeScreen(
                     icon = Icons.Default.FolderOpen,
                     title = "Files & folders",
                     subtitle = "Choose what to scan",
-                    onClick = onFileScan,
+                    onClick = onFolderScan,
                     enabled = !scanState.running
                 )
             }
         }
+                ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.ManageSearch, title = "Select individual files", subtitle = "Choose one or more files to scan", onClick = onIndividualFileScan, enabled = !scanState.running)
         item {
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
