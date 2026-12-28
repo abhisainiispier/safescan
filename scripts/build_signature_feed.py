@@ -11,7 +11,15 @@ import urllib.request
 
 API_URL = "https://mb-api.abuse.ch/api/v1/"
 HASH_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-SOURCE_ID = "safescan-combined"
+
+def parse_time(value):
+    if not value:
+        return ""
+    try:
+        parsed = dt.datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)
+        return str(int(parsed.timestamp() * 1000))
+    except (ValueError, TypeError):
+        return ""
 
 def fetch_bazaar(api_key):
     body = urllib.parse.urlencode({"query": "recent_detections", "hours": "168"}).encode()
@@ -26,26 +34,13 @@ def fetch_bazaar(api_key):
         raise RuntimeError("MalwareBazaar API status: " + str(payload.get("query_status")))
     result = {}
     for item in payload.get("data", []):
-        # Limit this source to Android package/dex formats; do not classify Windows malware as Android.
-        file_type = str(item.get("file_type", "")).lower()
-        mime = str(item.get("file_type_mime", "")).lower()
-        if file_type not in {"apk", "dex"} and "android" not in mime:
-            continue
         sha = str(item.get("sha256_hash", "")).lower()
         if not HASH_RE.fullmatch(sha):
             continue
+        # MalwareBazaar recent_detections returns labelled malware; file samples are never downloaded.
         family = re.sub(r"[^A-Za-z0-9_. -]", "", str(item.get("signature") or "MalwareBazaar detection"))[:120]
-        first_seen = parse_time(item.get("first_seen"))
-        result[sha] = (family or "MalwareBazaar detection", "high", first_seen)
+        result[sha] = (family or "MalwareBazaar detection", "high", parse_time(item.get("first_seen")))
     return result
-
-def parse_time(value):
-    if not value:
-        return ""
-    try:
-        return str(int(dt.datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc).timestamp() * 1000))
-    except (ValueError, TypeError):
-        return ""
 
 def fetch_droidware(path):
     result = {}
@@ -76,13 +71,15 @@ def main():
     expires = now + 48 * 60 * 60 * 1000
     version = int(os.environ.get("GITHUB_RUN_NUMBER", "1"))
     os.makedirs("public", exist_ok=True)
-    out = ["# safescan-feed-version=" + str(version),
-           "# safescan-generated-at=" + str(now),
-           "# safescan-expires-at=" + str(expires)]
+    out = [
+        "# safescan-feed-version=" + str(version),
+        "# safescan-generated-at=" + str(now),
+        "# safescan-expires-at=" + str(expires),
+    ]
     for sha, (name, confidence, first_seen) in sorted(records.items()):
-        out.append("\t".join((sha, name.replace("\t", " "), confidence, first_seen)))
-    with open("public/signatures.tsv", "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("\n".join(out) + "\n")
+        out.append("\\t".join((sha, name.replace("\\t", " "), confidence, first_seen)))
+    with open("public/signatures.tsv", "w", encoding="utf-8", newline="\\n") as handle:
+        handle.write("\\n".join(out) + "\\n")
     print("Prepared", len(records), "unique SHA-256 signatures")
 
 if __name__ == "__main__":
