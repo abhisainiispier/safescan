@@ -77,9 +77,9 @@ def main():
         "# safescan-expires-at=" + str(expires),
     ]
     for sha, (name, confidence, first_seen) in sorted(records.items()):
-        out.append("\\t".join((sha, name.replace("\\t", " "), confidence, first_seen)))
-    with open("public/signatures.tsv", "w", encoding="utf-8", newline="\\n") as handle:
-        handle.write("\\n".join(out) + "\\n")
+        out.append("\t".join((sha, name.replace("\t", " "), confidence, first_seen)))
+    with open("public/signatures.tsv", "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(out) + "\n")
     print("Prepared", len(records), "unique SHA-256 signatures")
 
 if __name__ == "__main__":
