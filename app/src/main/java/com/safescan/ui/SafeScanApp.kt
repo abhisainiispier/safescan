@@ -1,21 +1,41 @@
 package com.safescan.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SystemSecurityUpdate
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.ManageSearch
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -24,24 +44,26 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safescan.scanner.detection.SignatureUpdateConfig
 import com.safescan.scanner.detection.SignatureUpdateState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
 import com.safescan.core.database.repository.ScanHistoryRepository
@@ -49,7 +71,6 @@ import com.safescan.scanner.permissions.AppPermissionAudit
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.launch
 
 data class DashboardScanState(
     val running: Boolean = false,
@@ -78,20 +99,33 @@ fun SafeScanApp(
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
     val activeTab = AppTab.valueOf(selectedTab)
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val history by historyRepository.observeHistory().collectAsStateWithLifecycle(initialValue = emptyList())
     var pendingFinding by remember { mutableStateOf<ScanFindingEntity?>(null) }
+    val history by historyRepository.observeHistory().collectAsStateWithLifecycle(initialValue = emptyList())
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("SafeScan", fontWeight = FontWeight.Bold) }) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("SafeScan", fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar {
                 AppTab.entries.forEach { tab ->
+                    val icon = when (tab) {
+                        AppTab.HOME -> Icons.Default.Home
+                        AppTab.HISTORY -> Icons.Default.History
+                        AppTab.SETTINGS -> Icons.Default.Settings
+                    }
                     NavigationBarItem(
                         selected = activeTab == tab,
                         onClick = { selectedTab = tab.name },
-                        icon = { Text(tab.symbol) },
+                        icon = { Icon(icon, contentDescription = tab.title) },
                         label = { Text(tab.title) }
                     )
                 }
@@ -99,18 +133,12 @@ fun SafeScanApp(
         }
     ) { innerPadding ->
         when (activeTab) {
-            AppTab.HOME -> HomeScreen(
-                contentPadding = innerPadding,
-                scanState = scanState,
-                permissionAudits = permissionAudits,
-                onQuickScan = onQuickScan,
-                onFileScan = onFileScan,
-                onPermissionAudit = onPermissionAudit
-            )
+            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onFileScan, onPermissionAudit)
             AppTab.HISTORY -> HistoryScreen(history, innerPadding) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
     }
+
     pendingFinding?.let { finding ->
         val isApp = !finding.packageName.isNullOrBlank()
         AlertDialog(
@@ -138,73 +166,86 @@ private fun HomeScreen(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Your device security", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Privacy-first checks run locally on your device.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Security overview", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Your privacy-first device protection", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                            Icon(if (scanState.detections == 0) Icons.Default.Shield else Icons.Default.WarningAmber, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(if (scanState.detections > 0) "Review detections" else "Device check", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(scanState.title, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (scanState.running) {
+                        LinearProgressIndicator(progress = { scanState.progress }, modifier = Modifier.fillMaxWidth())
+                        Text("${scanState.completed} of ${scanState.total} items checked")
+                        scanState.latestItem?.let { Text("Scanning: $it", style = MaterialTheme.typography.bodySmall) }
+                    } else {
+                        Text(
+                            if (scanState.message != null) scanState.message else "Run a scan to check installed apps or selected files.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricPill("Detections", scanState.detections.toString(), Icons.Default.WarningAmber)
+                        MetricPill("Needs review", scanState.errors.toString(), Icons.Default.ManageSearch)
+                    }
+                }
+            }
+        }
+        item {
+            Text("Scan your device", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.Apps,
+                    title = "Quick scan",
+                    subtitle = "Installed apps",
+                    onClick = onQuickScan,
+                    enabled = !scanState.running
+                )
+                ActionCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Default.FolderOpen,
+                    title = "Files & folders",
+                    subtitle = "Choose what to scan",
+                    onClick = onFileScan,
+                    enabled = !scanState.running
                 )
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(scanState.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    if (scanState.running) {
-                        LinearProgressIndicator(progress = { scanState.progress }, modifier = Modifier.fillMaxWidth())
-                        Text("${scanState.completed} / ${scanState.total} items checked")
-                        scanState.latestItem?.let { Text("Checking: $it", style = MaterialTheme.typography.bodySmall) }
-                    } else if (scanState.message != null) {
-                        Text(scanState.message, style = MaterialTheme.typography.bodyMedium)
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Security, tint = MaterialTheme.colorScheme.primary, contentDescription = null)
+                        Text(" Permission audit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Review sensitive permissions requested by visible installed apps.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FilledTonalButton(onClick = onPermissionAudit, modifier = Modifier.fillMaxWidth()) {
+                        Text("Audit installed apps")
+                    }
+                    if (permissionAudits.isNotEmpty()) {
+                        Text("Reviewed ${permissionAudits.size} apps • High risk: ${permissionAudits.sumOf { it.highRiskCount }} • Medium risk: ${permissionAudits.sumOf { it.mediumRiskCount }}")
                     } else {
-                        Text("Choose a scan to begin.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("No permission audit has been run yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Confirmed detections: ${scanState.detections}  •  Items needing review: ${scanState.errors}")
-                    Button(onClick = onQuickScan, enabled = !scanState.running, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
-                        Text("Quick scan installed apps")
-                    }
-                    OutlinedButton(onClick = onFileScan, enabled = !scanState.running, modifier = Modifier.fillMaxWidth()) {
-                        Text("Scan a folder or files")
-                    }
-                }
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Permission audit", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = onPermissionAudit, modifier = Modifier.fillMaxWidth()) {
-                    Text("Audit visible installed apps")
-                }
-                if (permissionAudits.isEmpty()) {
-                    Text("No permission audit has been run yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text(
-                        "Reviewed ${permissionAudits.size} visible apps • High-risk flags: ${permissionAudits.sumOf { it.highRiskCount }} • Medium-risk flags: ${permissionAudits.sumOf { it.mediumRiskCount }}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    permissionAudits.filter { it.findings.isNotEmpty() }.take(12).forEach { audit ->
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(audit.appName, fontWeight = FontWeight.SemiBold)
-                                audit.findings.forEach { finding ->
-                                    Text(
-                                        "${finding.risk}: ${finding.title} (${if (finding.granted) "granted" else "not granted"})",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Text("Permission flags are review indicators, not evidence that an app is malicious.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Permission flags are review indicators, not proof that an app is malicious.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -212,30 +253,74 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: PaddingValues, onFindingAction: (ScanFindingEntity) -> Unit) {
-    if (history.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(contentPadding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Scan history", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("No scans have been recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun MetricPill(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Icon(icon, null, modifier = Modifier.size(17.dp))
+            Column {
+                Text(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(label, style = MaterialTheme.typography.labelSmall)
+            }
         }
-        return
     }
+}
+
+@Composable
+private fun ActionCard(
+    modifier: Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    enabled: Boolean
+) {
+    Card(modifier = modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
+                Text("Start", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: PaddingValues, onFindingAction: (ScanFindingEntity) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Scan history", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item {
+            Text("Scan history", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Your recent security checks", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (history.isEmpty()) {
+            item {
+                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.History, null, modifier = Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("No scans yet", fontWeight = FontWeight.SemiBold)
+                        Text("Your completed scans will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
         items(history, key = { it.session.scanId }) { entry ->
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(entry.session.scanType.replace('_', ' '), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.session.scanType.replace('_', ' '), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Icon(if (entry.session.detectionCount == 0) Icons.Default.CheckCircle else Icons.Default.WarningAmber, null, tint = if (entry.session.detectionCount == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    }
                     Text(formatTimestamp(entry.session.startedAtEpochMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Status: ${entry.session.status}")
-                    Text("Items scanned: ${entry.session.scannedItemCount}  •  Detections: ${entry.session.detectionCount}")
+                    Text("${entry.session.scannedItemCount} items scanned  •  ${entry.session.detectionCount} detections")
                     entry.findings.forEach { finding ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("• ${finding.displayName} — ${finding.riskLevel}: ${finding.reason}", style = MaterialTheme.typography.bodySmall)
+                            Text("${finding.displayName} — ${finding.riskLevel}: ${finding.reason}", style = MaterialTheme.typography.bodySmall)
                             if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
                                 OutlinedButton(onClick = { onFindingAction(finding) }) {
                                     Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
@@ -251,18 +336,6 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
     }
 }
 
-private fun formatTimestamp(epochMillis: Long): String =
-    DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
-
-@Composable
-private fun PlaceholderScreen(title: String, message: String, contentPadding: PaddingValues) {
-    Column(Modifier.fillMaxSize().padding(contentPadding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-
 @Composable
 private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val context = LocalContext.current
@@ -272,41 +345,46 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
         SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isNotBlank()
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Keep SafeScan ready and up to date.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Malware signatures", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text(if (configured) "Signed feed configuration detected." else "Signature updates are not configured yet.")
-                    Text("Automatic schedule: every 24 hours when configured and network is available.")
-                    Text("Last accepted feed version: ${state.lastVersion}")
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.SystemSecurityUpdate, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp), contentDescription = null)
+                        Text("Virus definitions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                    Text(if (configured) "A trusted signed feed is configured." else "Signature updates are not configured yet.")
+                    Text("Database version: ${state.lastVersion}")
+                    Text(if (state.lastSuccessfulAt > 0L) "Last updated: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update recorded.")
+                    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
+                        Text("  Update signatures")
+                    }
                     Text(
-                        if (state.lastSuccessfulAt > 0L) "Last successful update: ${formatTimestamp(state.lastSuccessfulAt)}"
-                        else "No successful signature update recorded."
-                    )
-                    Text(
-                        "Feed source: ${SignatureUpdateConfig.SOURCE_ID}",
+                        if (configured) "Manual updates will be available once the update service is connected." else "Manual and automatic updates will be enabled after a trusted, signed malware feed is configured.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        "A missing signature match does not prove an app or file is safe.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("Automatic update schedule: every 24 hours when configured and network is available.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
         item {
-            Text(
-                "Updates are accepted only when the detached signature is valid, the signed feed is not expired, and its version is newer than the last accepted version.",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Privacy & detection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Scans run locally. A missing signature match does not prove an app or file is safe.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
+
+private fun formatTimestamp(epochMillis: Long): String =
+    DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
