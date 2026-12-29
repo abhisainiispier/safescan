@@ -33,6 +33,10 @@ interface ScanSessionDao {
     @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC")
     fun observeWithFindings(): Flow<List<ScanSessionWithFindings>>
 
+    @Transaction
+    @Query("SELECT * FROM scan_sessions WHERE scanId = :scanId LIMIT 1")
+    fun observeWithFindings(scanId: String): Flow<ScanSessionWithFindings?>
+
     @Query("SELECT * FROM scan_sessions WHERE scanId = :scanId LIMIT 1")
     suspend fun findById(scanId: String): ScanSessionEntity?
 
