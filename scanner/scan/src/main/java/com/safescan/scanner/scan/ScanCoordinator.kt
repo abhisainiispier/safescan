@@ -144,13 +144,12 @@ class ScanCoordinator @Inject constructor(
                         is HashVerdict.InvalidHash -> appHasInvalidHash = true
                     }
                 }
+                // Count incomplete APK analysis even when another split already confirmed a threat.
+                if (appHasInvalidHash) errors++
                 // A confirmed threat takes precedence over an unreadable split APK.
                 appRisk = when {
                     appHasThreat -> ScanRisk.MALICIOUS
-                    appHasInvalidHash -> {
-                        errors++
-                        ScanRisk.NOT_SCANNED
-                    }
+                    appHasInvalidHash -> ScanRisk.NOT_SCANNED
                     else -> ScanRisk.NO_KNOWN_MATCH
                 }
                 scanned++
@@ -183,11 +182,13 @@ class ScanCoordinator @Inject constructor(
 
     private suspend fun markCancelled(scanId: String, scanned: Int) = withContext(NonCancellable) {
         val session = sessionDao.findById(scanId) ?: return@withContext
+        val detections = findingDao.countDetectionsForScan(scanId)
         sessionDao.insertOrReplace(
             session.copy(
                 completedAtEpochMillis = System.currentTimeMillis(),
                 status = "CANCELLED",
                 scannedItemCount = scanned,
+                detectionCount = detections,
                 errorMessage = "Scan cancelled by the user"
             )
         )
