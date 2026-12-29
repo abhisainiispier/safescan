@@ -43,7 +43,7 @@ class AppPackageChangeReceiver : BroadcastReceiver() {
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             "installed-app-scan:$packageName",
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             request
         )
     }
