@@ -112,7 +112,9 @@ class MainActivity : ComponentActivity() {
         activeScanJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = "Preparing folder scan")
             try {
-                contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runCatching {
+                    contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
                 val documents = withContext(Dispatchers.IO) {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
                 }
@@ -145,10 +147,14 @@ class MainActivity : ComponentActivity() {
                         runCatching {
                             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                            ?.use { cursor ->
-                                if (cursor.moveToFirst()) cursor.getString(0) else null
-                            } ?: uri.lastPathSegment ?: "Selected file"
+                        val name = runCatching {
+                            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                                ?.use { cursor ->
+                                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                                }
+                        }.getOrNull()?.takeIf { it.isNotBlank() }
+                            ?: uri.lastPathSegment?.takeIf { it.isNotBlank() }
+                            ?: "Selected file"
                         com.safescan.scanner.scan.SelectedDocument(uri, name)
                     }
                 }
