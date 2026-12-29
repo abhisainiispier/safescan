@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private val scanState = mutableScanState.asStateFlow()
     private val audits = mutableAudits.asStateFlow()
     private var activeScanJob: Job? = null
+    private var permissionAuditJob: Job? = null
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) startFolderScan(uri)
@@ -237,11 +238,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startPermissionAudit() {
-        lifecycleScope.launch {
+        if (permissionAuditJob?.isActive == true) return
+        permissionAuditJob = lifecycleScope.launch {
             try {
                 mutableAudits.value = withContext(Dispatchers.IO) {
                     installedAppSource.getInstalledApps().mapNotNull { app ->
-                        runCatching { permissionAuditEngine.audit(app.packageName, app.displayName) }.getOrNull()
+                        try {
+                            permissionAuditEngine.audit(app.packageName, app.displayName)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // One package disappearing or rejecting inspection must not abort the full audit.
+                            null
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -250,6 +259,8 @@ class MainActivity : ComponentActivity() {
                 mutableScanState.value = mutableScanState.value.copy(
                     message = "Permission audit failed: ${error.message ?: "unknown error"}"
                 )
+            } finally {
+                permissionAuditJob = null
             }
         }
     }
