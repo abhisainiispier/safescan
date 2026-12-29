@@ -119,6 +119,7 @@ class ScanCoordinator @Inject constructor(
                 val report = apkHashing.hashApkSet(app.packageName, app.apkPaths)
                 var appRisk = ScanRisk.NO_KNOWN_MATCH
                 var appHasInvalidHash = report.failures.isNotEmpty()
+                var appHasInvalidHashVerdict = false
                 var appHasThreat = false
                 errors += report.failures.size
                 for (apk in report.files) {
@@ -142,11 +143,14 @@ class ScanCoordinator @Inject constructor(
                             }
                         }
                         HashVerdict.NoKnownMatch -> Unit
-                        is HashVerdict.InvalidHash -> appHasInvalidHash = true
+                        is HashVerdict.InvalidHash -> {
+                            appHasInvalidHash = true
+                            appHasInvalidHashVerdict = true
+                        }
                     }
                 }
                 // Count incomplete APK analysis even when another split already confirmed a threat.
-                if (appHasInvalidHash) errors++
+                if (appHasInvalidHashVerdict) errors++
                 // A confirmed threat takes precedence over an unreadable split APK.
                 appRisk = when {
                     appHasThreat -> ScanRisk.MALICIOUS
