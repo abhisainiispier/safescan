@@ -4,9 +4,10 @@ import android.content.ContentResolver
 import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import java.util.ArrayDeque
 import javax.inject.Inject
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Enumerates regular files below a user-selected SAF tree.
@@ -14,7 +15,7 @@ import javax.inject.Inject
  * scan coordinator to report as NOT_SCANNED if the caller includes them.
  */
 class SafDocumentTreeWalker @Inject constructor() {
-    fun listFiles(
+    suspend fun listFiles(
         resolver: ContentResolver,
         treeUri: Uri,
         maxDepth: Int = DEFAULT_MAX_DEPTH,
@@ -24,6 +25,7 @@ class SafDocumentTreeWalker @Inject constructor() {
         require(maxDocuments > 0) { "maxDocuments must be positive" }
         require(DocumentsContract.isTreeUri(treeUri)) { "A SAF tree URI is required" }
 
+        val coroutineContext = currentCoroutineContext()
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val queue = ArrayDeque<Node>()
         queue.add(Node(rootId, 0))
@@ -31,6 +33,7 @@ class SafDocumentTreeWalker @Inject constructor() {
         val results = ArrayList<SelectedDocument>()
 
         while (queue.isNotEmpty() && results.size < maxDocuments) {
+            coroutineContext.ensureActive()
             val node = queue.removeFirst()
             if (!visited.add(node.documentId) || node.depth > maxDepth) continue
 
@@ -50,6 +53,7 @@ class SafDocumentTreeWalker @Inject constructor() {
                 null
             )?.use { cursor ->
                 while (cursor.moveToNext() && results.size < maxDocuments) {
+                    coroutineContext.ensureActive()
                     val id = cursor.getStringOrNull(
                         cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                     ) ?: continue
