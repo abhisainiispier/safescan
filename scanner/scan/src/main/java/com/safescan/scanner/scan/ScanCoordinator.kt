@@ -46,6 +46,7 @@ class ScanCoordinator @Inject constructor(
         var detections = 0
         var errors = 0
 
+        try {
         for ((index, document) in documents.withIndex()) {
             try {
                 val hash = hasher.hashUri(contentResolver, document.uri)
@@ -91,6 +92,10 @@ class ScanCoordinator @Inject constructor(
         }
         finish(scanId, scanned, detections, errors)
         emit(ScanProgress.Finished(scanId, scanned, detections, errors))
+        } catch (cancelled: CancellationException) {
+            markCancelled(scanId, scanned)
+            throw cancelled
+        }
     }
 
     private fun scanApps(apps: List<InstalledApk>): Flow<ScanProgress> = flow {
@@ -103,6 +108,7 @@ class ScanCoordinator @Inject constructor(
         var detections = 0
         var errors = 0
 
+        try {
         for ((index, app) in apps.withIndex()) {
             try {
                 require(app.apkPaths.isNotEmpty()) { "No readable APK paths were provided" }
@@ -155,6 +161,22 @@ class ScanCoordinator @Inject constructor(
         }
         finish(scanId, scanned, detections, errors)
         emit(ScanProgress.Finished(scanId, scanned, detections, errors))
+        } catch (cancelled: CancellationException) {
+            markCancelled(scanId, scanned)
+            throw cancelled
+        }
+    }
+
+    private suspend fun markCancelled(scanId: String, scanned: Int) {
+        val session = sessionDao.findById(scanId) ?: return
+        sessionDao.insertOrReplace(
+            session.copy(
+                completedAtEpochMillis = System.currentTimeMillis(),
+                status = "CANCELLED",
+                scannedItemCount = scanned,
+                errorMessage = "Scan cancelled by the user"
+            )
+        )
     }
 
     private suspend fun finish(scanId: String, scanned: Int, detections: Int, errors: Int) {
