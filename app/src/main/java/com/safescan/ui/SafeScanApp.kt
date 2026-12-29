@@ -35,6 +35,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +70,7 @@ import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
 import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.scanner.permissions.AppPermissionAudit
+import com.safescan.scanner.permissions.PermissionRisk
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -252,6 +255,44 @@ private fun HomeScreen(
                     }
                     if (permissionAudits.isNotEmpty()) {
                         Text("Reviewed ${permissionAudits.size} apps • High risk: ${permissionAudits.sumOf { it.highRiskCount }} • Medium risk: ${permissionAudits.sumOf { it.mediumRiskCount }}")
+                        permissionAudits.sortedWith(compareByDescending<AppPermissionAudit> { it.highRiskCount }.thenByDescending { it.mediumRiskCount }.thenBy { it.appName.lowercase() }).forEach { audit ->
+                            var expanded by remember(audit.packageName) { mutableStateOf(false) }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(audit.appName, fontWeight = FontWeight.SemiBold)
+                                            Text("${audit.grantedPermissionCount} granted • ${audit.requestedPermissionCount} requested", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        TextButton(onClick = { expanded = !expanded }) {
+                                            Text(if (expanded) "Hide" else "Details")
+                                        }
+                                    }
+                                    if (audit.highRiskCount > 0 || audit.mediumRiskCount > 0) {
+                                        Text("High: ${audit.highRiskCount} • Medium: ${audit.mediumRiskCount}", style = MaterialTheme.typography.labelMedium)
+                                    } else {
+                                        Text("No flagged sensitive permissions", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (expanded) {
+                                        if (audit.findings.isEmpty()) {
+                                            Text("No permissions in the current review list.", style = MaterialTheme.typography.bodySmall)
+                                        } else {
+                                            audit.findings.forEach { finding ->
+                                                Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text("${finding.title} • ${finding.risk.name}", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
+                                                    Text("${if (finding.granted) "Granted" else "Not granted"} • ${finding.permission}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(finding.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     } else {
                         Text("No permission audit has been run yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -298,6 +339,23 @@ private fun ActionCard(
 
 @Composable
 private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: PaddingValues, onFindingAction: (ScanFindingEntity) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
+    val filteredHistory = history.filter { entry ->
+        val matchesFilter = when (selectedFilter) {
+            "DETECTIONS" -> entry.session.detectionCount > 0
+            "CANCELLED" -> entry.session.status.equals("CANCELLED", ignoreCase = true)
+            else -> true
+        }
+        val searchText = listOf(
+            entry.session.scanType,
+            entry.session.status,
+            entry.session.errorMessage.orEmpty(),
+            entry.findings.joinToString(" ") { it.displayName + " " + it.reason }
+        ).joinToString(" ").lowercase()
+        matchesFilter && (query.isBlank() || searchText.contains(query.trim().lowercase()))
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(20.dp),
@@ -305,29 +363,55 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
     ) {
         item {
             Text("Scan history", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Your recent security checks", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Search and review previous security checks", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (history.isEmpty()) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("ALL" to "All", "DETECTIONS" to "Detections", "CANCELLED" to "Cancelled").forEach { (value, label) ->
+                    FilterChip(
+                        selected = selectedFilter == value,
+                        onClick = { selectedFilter = value },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search scans or findings") }
+            )
+            Text("${filteredHistory.size} of ${history.size} scans", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (filteredHistory.isEmpty()) {
             item {
                 Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.History, null, modifier = Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text("No scans yet", fontWeight = FontWeight.SemiBold)
-                        Text("Your completed scans will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (history.isEmpty()) "No scans yet" else "No matching scans", fontWeight = FontWeight.SemiBold)
+                        Text(if (history.isEmpty()) "Your completed scans will appear here." else "Try another filter or search term.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
-        items(history, key = { it.session.scanId }) { entry ->
+        items(filteredHistory, key = { it.session.scanId }) { entry ->
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.session.scanType.replace('_', ' '), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Icon(if (entry.session.detectionCount == 0) Icons.Default.CheckCircle else Icons.Default.WarningAmber, null, tint = if (entry.session.detectionCount == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        Icon(
+                            if (entry.session.detectionCount == 0) Icons.Default.CheckCircle else Icons.Default.WarningAmber,
+                            null,
+                            tint = if (entry.session.detectionCount == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
                     }
                     Text(formatTimestamp(entry.session.startedAtEpochMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Status: ${entry.session.status}")
                     Text("${entry.session.scannedItemCount} items scanned  •  ${entry.session.detectionCount} detections")
+                    entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     entry.findings.forEach { finding ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${finding.displayName} — ${finding.riskLevel}: ${finding.reason}", style = MaterialTheme.typography.bodySmall)
