@@ -13,6 +13,7 @@ import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
@@ -167,8 +168,8 @@ class ScanCoordinator @Inject constructor(
         }
     }
 
-    private suspend fun markCancelled(scanId: String, scanned: Int) {
-        val session = sessionDao.findById(scanId) ?: return
+    private suspend fun markCancelled(scanId: String, scanned: Int) = withContext(NonCancellable) {
+        val session = sessionDao.findById(scanId) ?: return@withContext
         sessionDao.insertOrReplace(
             session.copy(
                 completedAtEpochMillis = System.currentTimeMillis(),
