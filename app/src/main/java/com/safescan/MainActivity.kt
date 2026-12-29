@@ -31,6 +31,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
@@ -250,14 +252,17 @@ class MainActivity : ComponentActivity() {
         permissionAuditJob = lifecycleScope.launch {
             try {
                 mutableAudits.value = withContext(Dispatchers.IO) {
-                    installedAppSource.getInstalledApps().mapNotNull { app ->
-                        try {
-                            permissionAuditEngine.audit(app.packageName, app.displayName)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            // One package disappearing or rejecting inspection must not abort the full audit.
-                            null
+                    val coroutineContext = currentCoroutineContext()
+                    buildList {
+                        for (app in installedAppSource.getInstalledApps()) {
+                            coroutineContext.ensureActive()
+                            try {
+                                add(permissionAuditEngine.audit(app.packageName, app.displayName))
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                // One package disappearing or rejecting inspection must not abort the full audit.
+                            }
                         }
                     }
                 }
