@@ -92,6 +92,7 @@ fun SafeScanApp(
     scanState: DashboardScanState,
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
+    onCancelScan: () -> Unit,
     onFolderScan: () -> Unit,
     onIndividualFileScan: () -> Unit,
     onPermissionAudit: () -> Unit,
@@ -134,7 +135,7 @@ fun SafeScanApp(
         }
     ) { innerPadding ->
         when (activeTab) {
-            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onFolderScan, onIndividualFileScan, onPermissionAudit)
+            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit)
             AppTab.HISTORY -> HistoryScreen(history, innerPadding) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
@@ -162,6 +163,7 @@ private fun HomeScreen(
     scanState: DashboardScanState,
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
+    onCancelScan: () -> Unit,
     onFolderScan: () -> Unit,
     onIndividualFileScan: () -> Unit,
     onPermissionAudit: () -> Unit
@@ -196,6 +198,9 @@ private fun HomeScreen(
                     if (scanState.running) {
                         LinearProgressIndicator(progress = { scanState.progress }, modifier = Modifier.fillMaxWidth())
                         Text("${scanState.completed} of ${scanState.total} items checked")
+                        OutlinedButton(onClick = onCancelScan, modifier = Modifier.fillMaxWidth()) {
+                            Text("Cancel scan")
+                        }
                         scanState.latestItem?.let { Text("Scanning: $it", style = MaterialTheme.typography.bodySmall) }
                     } else {
                         Text(
