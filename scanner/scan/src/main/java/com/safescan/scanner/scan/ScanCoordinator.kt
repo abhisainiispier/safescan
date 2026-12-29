@@ -42,12 +42,12 @@ class ScanCoordinator @Inject constructor(
         sessionDao.insertOrReplace(
             ScanSessionEntity(scanId, ScanKind.FILE.databaseValue, started, status = "RUNNING")
         )
-        emit(ScanProgress.Started(scanId, documents.size))
         var scanned = 0
         var detections = 0
         var errors = 0
 
         try {
+        emit(ScanProgress.Started(scanId, documents.size))
         for ((index, document) in documents.withIndex()) {
             try {
                 val hash = hasher.hashUri(contentResolver, document.uri)
@@ -107,12 +107,12 @@ class ScanCoordinator @Inject constructor(
         sessionDao.insertOrReplace(
             ScanSessionEntity(scanId, ScanKind.QUICK.databaseValue, System.currentTimeMillis(), status = "RUNNING")
         )
-        emit(ScanProgress.Started(scanId, apps.size))
         var scanned = 0
         var detections = 0
         var errors = 0
 
         try {
+        emit(ScanProgress.Started(scanId, apps.size))
         for ((index, app) in apps.withIndex()) {
             try {
                 require(app.apkPaths.isNotEmpty()) { "No readable APK paths were provided" }
