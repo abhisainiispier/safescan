@@ -122,13 +122,6 @@ class MainActivity : ComponentActivity() {
                     )
                     return@launch
                 }
-                if (documents.isEmpty()) {
-                    mutableScanState.value = DashboardScanState(
-                        title = "No files selected",
-                        message = "Select at least one file to start a scan."
-                    )
-                    return@launch
-                }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
                 onScanCancelled()
@@ -157,6 +150,13 @@ class MainActivity : ComponentActivity() {
                             } ?: uri.lastPathSegment ?: "Selected file"
                         com.safescan.scanner.scan.SelectedDocument(uri, name)
                     }
+                }
+                if (documents.isEmpty()) {
+                    mutableScanState.value = DashboardScanState(
+                        title = "No files selected",
+                        message = "Select at least one file to start a scan."
+                    )
+                    return@launch
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
