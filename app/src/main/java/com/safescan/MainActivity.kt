@@ -89,6 +89,11 @@ class MainActivity : ComponentActivity() {
                 val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
                 scanCoordinator.quickScan(apps).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
+                mutableScanState.value = mutableScanState.value.copy(
+                    running = false,
+                    title = "Scan cancelled",
+                    message = "The scan was stopped. Completed items are saved in scan history."
+                )
                 throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(title = "Scan could not start", message = error.message ?: "Unexpected scan error")
@@ -152,11 +157,9 @@ class MainActivity : ComponentActivity() {
     private fun cancelScan() {
         val job = activeScanJob ?: return
         mutableScanState.value = mutableScanState.value.copy(
-            running = false,
-            title = "Scan cancelled",
-            message = "The scan was stopped. Completed items are saved in scan history."
+            title = "Stopping scan",
+            message = "Finishing the cancellation and saving scan history."
         )
-        activeScanJob = null
         job.cancel()
     }
 
