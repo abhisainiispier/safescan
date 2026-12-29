@@ -1,6 +1,7 @@
 package com.safescan.scanner.hash
 
 import java.io.File
+import kotlinx.coroutines.CancellationException
 
 data class ApkFileHash(
     val file: File,
@@ -8,19 +9,23 @@ data class ApkFileHash(
     val bytesProcessed: Long
 )
 
+data class ApkFileFailure(
+    val file: File,
+    val reason: String
+)
+
 data class ApkHashReport(
     val packageName: String,
-    val files: List<ApkFileHash>
+    val files: List<ApkFileHash>,
+    val failures: List<ApkFileFailure>
 ) {
     val allFilesHashed: Boolean
-        get() = files.isNotEmpty()
+        get() = files.isNotEmpty() && failures.isEmpty()
 }
 
 /**
- * Hashes the base APK and every split APK path supplied by PackageManager.
- *
- * Each APK is represented independently because a split APK set is not one
- * concatenated file. A caller must treat any exception as an incomplete scan.
+ * Hashes the base APK and every split APK independently. A failure for one
+ * split does not prevent the remaining APKs from being checked.
  */
 class ApkHashing(
     private val hasher: Sha256Hasher
@@ -32,17 +37,27 @@ class ApkHashing(
         require(packageName.isNotBlank()) { "packageName must not be blank" }
         require(apkPaths.isNotEmpty()) { "At least one APK path is required" }
 
-        val uniquePaths = apkPaths.distinct()
-        val results = uniquePaths.map { path ->
+        val files = mutableListOf<ApkFileHash>()
+        val failures = mutableListOf<ApkFileFailure>()
+        for (path in apkPaths.distinct()) {
             val file = File(path)
-            val hash = hasher.hashFile(file)
-            ApkFileHash(
-                file = file,
-                sha256 = hash.sha256,
-                bytesProcessed = hash.bytesProcessed
-            )
+            try {
+                val hash = hasher.hashFile(file)
+                files += ApkFileHash(
+                    file = file,
+                    sha256 = hash.sha256,
+                    bytesProcessed = hash.bytesProcessed
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                failures += ApkFileFailure(
+                    file = file,
+                    reason = error.message ?: error.javaClass.simpleName
+                )
+            }
         }
 
-        return ApkHashReport(packageName, results)
+        return ApkHashReport(packageName, files, failures)
     }
 }
