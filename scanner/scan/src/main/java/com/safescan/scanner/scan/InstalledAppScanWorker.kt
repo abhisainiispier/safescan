@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 
 @HiltWorker
@@ -22,9 +23,13 @@ class InstalledAppScanWorker @AssistedInject constructor(
 
         if (runAttemptCount >= MAX_ATTEMPTS) return Result.failure()
 
-        val app = runCatching {
+        val app = try {
             installedAppSource.getInstalledApp(packageName)
-        }.getOrElse { return Result.retry() } ?: return Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return Result.retry()
+        } ?: return Result.success()
 
         return try {
             var hadScanErrors = false
