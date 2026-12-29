@@ -25,7 +25,9 @@ import com.safescan.ui.SafeScanApp
 import com.safescan.ui.theme.SafeScanTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -44,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private val mutableAudits = MutableStateFlow<List<AppPermissionAudit>>(emptyList())
     private val scanState = mutableScanState.asStateFlow()
     private val audits = mutableAudits.asStateFlow()
+    private var activeScanJob: Job? = null
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) startFolderScan(uri)
@@ -67,6 +70,7 @@ class MainActivity : ComponentActivity() {
                         scanState = currentScan,
                         permissionAudits = currentAudits,
                         onQuickScan = ::startQuickScan,
+                        onCancelScan = ::cancelScan,
                         onFolderScan = { folderPicker.launch(null) },
                         onIndividualFileScan = { filePicker.launch(arrayOf("*/*")) },
                         onPermissionAudit = ::startPermissionAudit,
@@ -79,20 +83,24 @@ class MainActivity : ComponentActivity() {
 
     private fun startQuickScan() {
         if (mutableScanState.value.running) return
-        lifecycleScope.launch {
+        activeScanJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = "Quick scan starting")
             try {
                 val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
                 scanCoordinator.quickScan(apps).collect(::onScanProgress)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(title = "Scan could not start", message = error.message ?: "Unexpected scan error")
+            } finally {
+                activeScanJob = null
             }
         }
     }
 
     private fun startFolderScan(treeUri: Uri) {
         if (mutableScanState.value.running) return
-        lifecycleScope.launch {
+        activeScanJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = "Preparing folder scan")
             try {
                 contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -100,15 +108,19 @@ class MainActivity : ComponentActivity() {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(title = "File scan could not start", message = error.message ?: "Unexpected scan error")
+            } finally {
+                activeScanJob = null
             }
         }
     }
 
     private fun startSelectedFileScan(uris: List<Uri>) {
         if (mutableScanState.value.running) return
-        lifecycleScope.launch {
+        activeScanJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = "Preparing file scan")
             try {
                 val documents = withContext(Dispatchers.IO) {
@@ -124,13 +136,28 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(
                     title = "File scan could not start",
                     message = error.message ?: "Unexpected scan error"
                 )
+            } finally {
+                activeScanJob = null
             }
         }
+    }
+
+    private fun cancelScan() {
+        val job = activeScanJob ?: return
+        mutableScanState.value = mutableScanState.value.copy(
+            running = false,
+            title = "Scan cancelled",
+            message = "The scan was stopped. Completed items are saved in scan history."
+        )
+        activeScanJob = null
+        job.cancel()
     }
 
     private fun onScanProgress(progress: ScanProgress) {
