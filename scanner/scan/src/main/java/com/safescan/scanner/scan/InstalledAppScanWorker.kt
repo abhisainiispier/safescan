@@ -23,7 +23,7 @@ class InstalledAppScanWorker @AssistedInject constructor(
         if (runAttemptCount >= MAX_ATTEMPTS) return Result.failure()
 
         val app = runCatching {
-            installedAppSource.getInstalledApps().firstOrNull { it.packageName == packageName }
+            installedAppSource.getInstalledApp(packageName)
         }.getOrElse { return Result.retry() } ?: return Result.success()
 
         return try {
