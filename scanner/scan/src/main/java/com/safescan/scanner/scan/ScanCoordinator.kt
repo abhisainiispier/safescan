@@ -118,8 +118,9 @@ class ScanCoordinator @Inject constructor(
                 require(app.apkPaths.isNotEmpty()) { "No readable APK paths were provided" }
                 val report = apkHashing.hashApkSet(app.packageName, app.apkPaths)
                 var appRisk = ScanRisk.NO_KNOWN_MATCH
-                var appHasInvalidHash = false
+                var appHasInvalidHash = report.failures.isNotEmpty()
                 var appHasThreat = false
+                errors += report.failures.size
                 for (apk in report.files) {
                     when (val verdict = detectionEngine.check(apk.sha256)) {
                         is HashVerdict.KnownThreat -> {
