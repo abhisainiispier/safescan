@@ -30,6 +30,7 @@ class SafDocumentTreeWalker @Inject constructor() {
         val queue = ArrayDeque<Node>()
         queue.add(Node(rootId, 0))
         val visited = HashSet<String>()
+        val visitedFiles = HashSet<String>()
         val results = ArrayList<SelectedDocument>()
 
         while (queue.isNotEmpty() && results.size < maxDocuments) {
@@ -67,7 +68,9 @@ class SafDocumentTreeWalker @Inject constructor() {
                         if (node.depth < maxDepth) queue.add(Node(id, node.depth + 1))
                     } else {
                         val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
-                        results.add(SelectedDocument(documentUri, name))
+                        if (visitedFiles.add(documentUri.toString())) {
+                            results.add(SelectedDocument(documentUri, name))
+                        }
                     }
                 }
             }
