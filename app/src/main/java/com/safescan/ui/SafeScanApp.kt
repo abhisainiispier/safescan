@@ -206,7 +206,7 @@ private fun HomeScreen(
                         scanState.latestItem?.let { Text("Scanning: $it", style = MaterialTheme.typography.bodySmall) }
                     } else {
                         Text(
-                            if (scanState.message != null) scanState.message else "Run a scan to check installed apps or selected files.",
+                            if (scanState.message != null) scanState.message else "Run a scan to check apps visible to Android or files you select.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -224,7 +224,7 @@ private fun HomeScreen(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.Apps,
                     title = "Quick scan",
-                    subtitle = "Installed apps",
+                    subtitle = "Launchable apps",
                     onClick = onQuickScan,
                     enabled = !scanState.running
                 )
@@ -248,9 +248,9 @@ private fun HomeScreen(
                         Icon(Icons.Default.Security, tint = MaterialTheme.colorScheme.primary, contentDescription = null)
                         Text(" Permission audit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
-                    Text("Review sensitive permissions requested by visible installed apps.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Review sensitive permissions requested by apps visible to Android. Android may hide some preinstalled or non-launchable apps from this list.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilledTonalButton(onClick = onPermissionAudit, modifier = Modifier.fillMaxWidth()) {
-                        Text("Audit installed apps")
+                        Text("Audit visible apps")
                     }
                     if (permissionAudits.isNotEmpty()) {
                         Text("Reviewed ${permissionAudits.size} apps • High risk: ${permissionAudits.sumOf { it.highRiskCount }} • Medium risk: ${permissionAudits.sumOf { it.mediumRiskCount }}")
