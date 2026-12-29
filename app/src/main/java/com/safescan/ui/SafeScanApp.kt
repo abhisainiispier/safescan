@@ -70,7 +70,6 @@ import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
 import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.scanner.permissions.AppPermissionAudit
-import com.safescan.scanner.permissions.PermissionRisk
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
