@@ -118,20 +118,22 @@ class ScanCoordinator @Inject constructor(
                 for (apk in report.files) {
                     when (val verdict = detectionEngine.check(apk.sha256)) {
                         is HashVerdict.KnownThreat -> {
-                            appRisk = ScanRisk.MALICIOUS
-                            detections++
-                            findingDao.insert(
-                                ScanFindingEntity(
-                                    scanId = scanId,
-                                    itemType = "APP_APK",
-                                    displayName = app.displayName,
-                                    packageName = app.packageName,
-                                    sha256 = apk.sha256,
-                                    riskLevel = "MALICIOUS",
-                                    reason = "APK SHA-256 matched signature: ${verdict.match.threatName}",
-                                    detectedAtEpochMillis = System.currentTimeMillis()
+                            if (appRisk != ScanRisk.MALICIOUS) {
+                                appRisk = ScanRisk.MALICIOUS
+                                detections++
+                                findingDao.insert(
+                                    ScanFindingEntity(
+                                        scanId = scanId,
+                                        itemType = "APP_APK",
+                                        displayName = app.displayName,
+                                        packageName = app.packageName,
+                                        sha256 = apk.sha256,
+                                        riskLevel = "MALICIOUS",
+                                        reason = "APK SHA-256 matched signature: ${verdict.match.threatName}",
+                                        detectedAtEpochMillis = System.currentTimeMillis()
+                                    )
                                 )
-                            )
+                            }
                         }
                         HashVerdict.NoKnownMatch -> Unit
                         is HashVerdict.InvalidHash -> {
