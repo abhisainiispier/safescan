@@ -69,7 +69,10 @@ class ScanCoordinator @Inject constructor(
                         ScanRisk.MALICIOUS
                     }
                     HashVerdict.NoKnownMatch -> ScanRisk.NO_KNOWN_MATCH
-                    is HashVerdict.InvalidHash -> ScanRisk.NOT_SCANNED
+                    is HashVerdict.InvalidHash -> {
+                        errors++
+                        ScanRisk.NOT_SCANNED
+                    }
                 }
                 scanned++
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, risk))
@@ -115,11 +118,13 @@ class ScanCoordinator @Inject constructor(
                 require(app.apkPaths.isNotEmpty()) { "No readable APK paths were provided" }
                 val report = apkHashing.hashApkSet(app.packageName, app.apkPaths)
                 var appRisk = ScanRisk.NO_KNOWN_MATCH
+                var appHasInvalidHash = false
+                var appHasThreat = false
                 for (apk in report.files) {
                     when (val verdict = detectionEngine.check(apk.sha256)) {
                         is HashVerdict.KnownThreat -> {
-                            if (appRisk != ScanRisk.MALICIOUS) {
-                                appRisk = ScanRisk.MALICIOUS
+                            if (!appHasThreat) {
+                                appHasThreat = true
                                 detections++
                                 findingDao.insert(
                                     ScanFindingEntity(
@@ -136,11 +141,17 @@ class ScanCoordinator @Inject constructor(
                             }
                         }
                         HashVerdict.NoKnownMatch -> Unit
-                        is HashVerdict.InvalidHash -> {
-                            appRisk = ScanRisk.NOT_SCANNED
-                            errors++
-                        }
+                        is HashVerdict.InvalidHash -> appHasInvalidHash = true
                     }
+                }
+                // A confirmed threat takes precedence over an unreadable split APK.
+                appRisk = when {
+                    appHasThreat -> ScanRisk.MALICIOUS
+                    appHasInvalidHash -> {
+                        errors++
+                        ScanRisk.NOT_SCANNED
+                    }
+                    else -> ScanRisk.NO_KNOWN_MATCH
                 }
                 scanned++
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, apps.size, app.displayName, appRisk))
