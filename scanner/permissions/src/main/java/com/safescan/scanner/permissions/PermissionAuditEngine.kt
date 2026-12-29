@@ -43,8 +43,10 @@ class PermissionAuditEngine @Inject constructor(
             appName = appName,
             findings = findings,
             requestedPermissionCount = requested.size,
-            grantedPermissionCount = flags.count {
-                (it and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+            // Count only flags corresponding to permissions in requestedPermissions.
+            grantedPermissionCount = requested.indices.count { index ->
+                ((flags.getOrNull(index) ?: 0) and
+                    PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
             }
         )
     }
