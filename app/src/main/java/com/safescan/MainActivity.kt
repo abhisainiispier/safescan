@@ -87,6 +87,13 @@ class MainActivity : ComponentActivity() {
             mutableScanState.value = DashboardScanState(running = true, title = "Quick scan starting")
             try {
                 val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
+                if (apps.isEmpty()) {
+                    mutableScanState.value = DashboardScanState(
+                        title = "No visible apps found",
+                        message = "Android did not return any launchable apps to scan. You can still scan selected files or folders."
+                    )
+                    return@launch
+                }
                 scanCoordinator.quickScan(apps).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
                 onScanCancelled()
@@ -107,6 +114,20 @@ class MainActivity : ComponentActivity() {
                 contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val documents = withContext(Dispatchers.IO) {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
+                }
+                if (documents.isEmpty()) {
+                    mutableScanState.value = DashboardScanState(
+                        title = "No files found",
+                        message = "The selected folder contains no readable child documents within the scan limits."
+                    )
+                    return@launch
+                }
+                if (documents.isEmpty()) {
+                    mutableScanState.value = DashboardScanState(
+                        title = "No files selected",
+                        message = "Select at least one file to start a scan."
+                    )
+                    return@launch
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
@@ -156,7 +177,7 @@ class MainActivity : ComponentActivity() {
         mutableScanState.value = mutableScanState.value.copy(
             running = false,
             title = "Scan cancelled",
-            message = "The scan was stopped. Completed items are saved in scan history."
+            message = "The scan was stopped. Any results already saved remain in scan history; cancellation during preparation may occur before a history record is created."
         )
     }
 
