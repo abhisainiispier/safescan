@@ -30,6 +30,9 @@ interface ScanFindingDao {
     @Query("SELECT COUNT(*) FROM scan_findings WHERE scanId = :scanId")
     suspend fun countForScan(scanId: String): Int
 
+    @Query("SELECT COUNT(*) FROM scan_findings WHERE scanId = :scanId AND riskLevel = 'MALICIOUS'")
+    suspend fun countDetectionsForScan(scanId: String): Int
+
     @Query("DELETE FROM scan_findings WHERE scanId = :scanId")
     suspend fun deleteForScan(scanId: String)
 }
