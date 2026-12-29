@@ -237,6 +237,8 @@ class MainActivity : ComponentActivity() {
                         message = if (deleted) "The document provider accepted the file deletion." else "The document provider did not delete the file."
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = mutableScanState.value.copy(message = "Action could not be completed: " + (error.message ?: "unknown error"))
             }
