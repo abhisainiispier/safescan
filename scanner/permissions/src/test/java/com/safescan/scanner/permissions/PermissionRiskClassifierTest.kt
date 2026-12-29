@@ -18,6 +18,14 @@ class PermissionRiskClassifierTest {
     }
 
     @Test
+    fun classifiesAdditionalSensitivePermissions() {
+        assertEquals(PermissionRisk.HIGH, PermissionRiskClassifier.classify("android.permission.MANAGE_EXTERNAL_STORAGE")?.risk)
+        assertEquals(PermissionRisk.HIGH, PermissionRiskClassifier.classify("android.permission.ACCESS_BACKGROUND_LOCATION")?.risk)
+        assertEquals(PermissionRisk.HIGH, PermissionRiskClassifier.classify("android.permission.CALL_PHONE")?.risk)
+        assertEquals(PermissionRisk.MEDIUM, PermissionRiskClassifier.classify("android.permission.READ_PHONE_NUMBERS")?.risk)
+    }
+
+    @Test
     fun ignoresUnlistedPermissionsRatherThanCallingThemDangerous() {
         assertNull(PermissionRiskClassifier.classify("android.permission.INTERNET"))
     }
