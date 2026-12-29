@@ -27,13 +27,15 @@ class InstalledAppScanWorker @AssistedInject constructor(
         }.getOrElse { return Result.retry() } ?: return Result.success()
 
         return try {
+            var hadScanErrors = false
             scanCoordinator.quickScan(listOf(app)).collect { progress ->
                 if (progress is ScanProgress.Finished && progress.errors > 0) {
-                    // The scan completed but some APK paths could not be analysed.
-                    // The coordinator persists NOT_SCANNED findings for these cases.
+                    // The scan history contains the NOT_SCANNED findings; don't report
+                    // this background package scan as a clean successful work request.
+                    hadScanErrors = true
                 }
             }
-            Result.success()
+            if (hadScanErrors) Result.failure() else Result.success()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
