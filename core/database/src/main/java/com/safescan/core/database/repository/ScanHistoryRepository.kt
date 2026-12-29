@@ -5,7 +5,7 @@ import com.safescan.core.database.dao.ScanSessionWithFindings
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 @Singleton
 class ScanHistoryRepository @Inject constructor(
@@ -15,11 +15,9 @@ class ScanHistoryRepository @Inject constructor(
     private val findings = database.scanFindingDao()
 
     fun observeHistory(): Flow<List<ScanHistoryEntry>> =
-        sessions.observeWithFindings().let { history ->
-            kotlinx.coroutines.flow.map(history) { entries ->
-                entries.map { entry ->
-                    ScanHistoryEntry(entry.session, entry.findings)
-                }
+        sessions.observeWithFindings().map { entries ->
+            entries.map { entry ->
+                ScanHistoryEntry(entry.session, entry.findings)
             }
         }
 
