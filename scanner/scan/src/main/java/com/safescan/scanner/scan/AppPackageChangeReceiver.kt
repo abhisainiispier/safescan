@@ -20,6 +20,12 @@ class AppPackageChangeReceiver : BroadcastReceiver() {
             action != Intent.ACTION_PACKAGE_REPLACED
         ) return
 
+        // Android can send PACKAGE_ADDED with EXTRA_REPLACING as well as
+        // PACKAGE_REPLACED for an update. Handle the replacement only once.
+        if (action == Intent.ACTION_PACKAGE_ADDED &&
+            intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+        ) return
+
         val packageName = intent.data?.schemeSpecificPart
             ?.takeIf { it.isNotBlank() } ?: return
 
@@ -37,7 +43,7 @@ class AppPackageChangeReceiver : BroadcastReceiver() {
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             "installed-app-scan:$packageName",
-            ExistingWorkPolicy.REPLACE,
+            ExistingWorkPolicy.KEEP,
             request
         )
     }
