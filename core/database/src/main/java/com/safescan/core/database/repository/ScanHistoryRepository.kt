@@ -1,11 +1,9 @@
 package com.safescan.core.database.repository
 
 import com.safescan.core.database.SafeScanDatabase
-import com.safescan.core.database.dao.ScanSessionWithFindings
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 @Singleton
@@ -23,10 +21,8 @@ class ScanHistoryRepository @Inject constructor(
         }
 
     fun observeSession(scanId: String): Flow<ScanHistoryEntry?> =
-        combine(sessions.observeAll(), findings.observeForScan(scanId)) { scanSessions, scanFindings ->
-            scanSessions.firstOrNull { it.scanId == scanId }?.let {
-                ScanHistoryEntry(it, scanFindings)
-            }
+        sessions.observeWithFindings(scanId).map { entry ->
+            entry?.let { ScanHistoryEntry(it.session, it.findings) }
         }
 
     suspend fun deleteSession(scanId: String) {
