@@ -89,11 +89,7 @@ class MainActivity : ComponentActivity() {
                 val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
                 scanCoordinator.quickScan(apps).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
-                mutableScanState.value = mutableScanState.value.copy(
-                    running = false,
-                    title = "Scan cancelled",
-                    message = "The scan was stopped. Completed items are saved in scan history."
-                )
+                onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(title = "Scan could not start", message = error.message ?: "Unexpected scan error")
@@ -114,6 +110,7 @@ class MainActivity : ComponentActivity() {
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
+                onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(title = "File scan could not start", message = error.message ?: "Unexpected scan error")
@@ -142,6 +139,7 @@ class MainActivity : ComponentActivity() {
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
             } catch (cancelled: CancellationException) {
+                onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = DashboardScanState(
@@ -152,6 +150,14 @@ class MainActivity : ComponentActivity() {
                 activeScanJob = null
             }
         }
+    }
+
+    private fun onScanCancelled() {
+        mutableScanState.value = mutableScanState.value.copy(
+            running = false,
+            title = "Scan cancelled",
+            message = "The scan was stopped. Completed items are saved in scan history."
+        )
     }
 
     private fun cancelScan() {
@@ -217,6 +223,8 @@ class MainActivity : ComponentActivity() {
                         runCatching { permissionAuditEngine.audit(app.packageName, app.displayName) }.getOrNull()
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = mutableScanState.value.copy(
                     message = "Permission audit failed: ${error.message ?: "unknown error"}"
