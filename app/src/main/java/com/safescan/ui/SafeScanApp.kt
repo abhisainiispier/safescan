@@ -344,6 +344,9 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
         val matchesFilter = when (selectedFilter) {
             "DETECTIONS" -> entry.session.detectionCount > 0
             "CANCELLED" -> entry.session.status.equals("CANCELLED", ignoreCase = true)
+            "NEEDS_REVIEW" -> !entry.session.errorMessage.isNullOrBlank() ||
+                entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
+                entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true)
             else -> true
         }
         val searchText = listOf(
@@ -366,7 +369,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ALL" to "All", "DETECTIONS" to "Detections", "CANCELLED" to "Cancelled").forEach { (value, label) ->
+                listOf("ALL" to "All", "DETECTIONS" to "Detections", "NEEDS_REVIEW" to "Needs review", "CANCELLED" to "Cancelled").forEach { (value, label) ->
                     FilterChip(
                         selected = selectedFilter == value,
                         onClick = { selectedFilter = value },
@@ -399,13 +402,18 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.session.scanType.replace('_', ' '), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        val needsAttention = entry.session.detectionCount > 0 ||
+                            entry.session.status.equals("CANCELLED", ignoreCase = true) ||
+                            entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true) ||
+                            !entry.session.errorMessage.isNullOrBlank()
                         Icon(
-                            if (entry.session.detectionCount == 0) Icons.Default.CheckCircle else Icons.Default.WarningAmber,
+                            if (needsAttention) Icons.Default.WarningAmber else Icons.Default.CheckCircle,
                             null,
-                            tint = if (entry.session.detectionCount == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            tint = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                         )
                     }
                     Text(formatTimestamp(entry.session.startedAtEpochMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Duration: ${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Status: ${entry.session.status}")
                     Text("${entry.session.scannedItemCount} items scanned  •  ${entry.session.detectionCount} detections")
                     entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
@@ -481,3 +489,11 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
 
 private fun formatTimestamp(epochMillis: Long): String =
     DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
+
+private fun formatScanDuration(startedAt: Long, completedAt: Long?): String {
+    if (completedAt == null) return "In progress"
+    val elapsedSeconds = ((completedAt - startedAt).coerceAtLeast(0L)) / 1_000L
+    val minutes = elapsedSeconds / 60
+    val seconds = elapsedSeconds % 60
+    return if (minutes > 0) "${minutes}m ${seconds}s" else "${seconds}s"
+}
