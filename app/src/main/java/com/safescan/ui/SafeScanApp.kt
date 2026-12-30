@@ -527,15 +527,53 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             ) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                            Icon(if (needsAttention) Icons.Default.WarningAmber else Icons.Default.CheckCircle, contentDescription = null, tint = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                        Box(
+                            Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    (if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                        .copy(alpha = 0.13f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (needsAttention) Icons.Default.WarningAmber else Icons.Default.History,
+                                contentDescription = null,
+                                tint = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(29.dp)
+                            )
+                            if (!needsAttention) {
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = "Completed",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.align(Alignment.BottomEnd).size(19.dp)
+                                        .background(MaterialTheme.colorScheme.surface, CircleShape)
+                                )
+                            }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(entry.session.scanType.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                when (entry.session.scanType.uppercase()) {
+                                    "QUICK" -> "Quick Scan"
+                                    "APP" -> "App Scan"
+                                    "FILE" -> "File Scan"
+                                    "FOLDER" -> "Folder Scan"
+                                    else -> entry.session.scanType.replace('_', ' ').lowercase()
+                                        .replaceFirstChar { it.uppercase() }
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
                             Text("${formatTimestamp(entry.session.startedAtEpochMillis)}  ·  Duration: ${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${entry.session.scannedItemCount} items checked · ${entry.session.detectionCount} threats found", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             StatusTag(entry.session.status)
                         }
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = "Scan details",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                     entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
