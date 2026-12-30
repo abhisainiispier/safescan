@@ -28,6 +28,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
         activeScanJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = "Quick scan starting")
             try {
+                stopPermissionAudit()
                 val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
                 if (apps.isEmpty()) {
                     mutableScanState.value = DashboardScanState(
@@ -114,6 +116,7 @@ class MainActivity : ComponentActivity() {
         activeScanJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = "Preparing folder scan")
             try {
+                stopPermissionAudit()
                 runCatching {
                     contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -144,6 +147,7 @@ class MainActivity : ComponentActivity() {
         activeScanJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = "Preparing file scan")
             try {
+                stopPermissionAudit()
                 val documents = withContext(Dispatchers.IO) {
                     uris.map { uri ->
                         runCatching {
@@ -247,7 +251,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private suspend fun stopPermissionAudit() {
+        permissionAuditJob?.cancelAndJoin()
+        permissionAuditJob = null
+    }
+
     private fun startPermissionAudit() {
+        if (mutableScanState.value.running) {
+            mutableScanState.value = mutableScanState.value.copy(
+                message = "Wait for the current scan to finish before starting a permission audit."
+            )
+            return
+        }
         if (permissionAuditJob?.isActive == true) return
         permissionAuditJob = lifecycleScope.launch {
             try {
