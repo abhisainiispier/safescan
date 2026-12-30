@@ -222,6 +222,7 @@ class MainActivity : ComponentActivity() {
                 total = progress.scanned,
                 detections = progress.detections,
                 errors = progress.errors,
+                hasScanResult = true,
                 message = "Checked ${progress.scanned} items. ${progress.detections} confirmed matches; ${progress.errors} item(s) could not be fully scanned."
             )
         }
