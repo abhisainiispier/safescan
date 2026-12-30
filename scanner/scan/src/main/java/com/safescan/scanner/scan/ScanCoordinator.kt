@@ -71,6 +71,17 @@ class ScanCoordinator @Inject constructor(
                     HashVerdict.NoKnownMatch -> ScanRisk.NO_KNOWN_MATCH
                     is HashVerdict.InvalidHash -> {
                         errors++
+                        findingDao.insert(
+                            ScanFindingEntity(
+                                scanId = scanId,
+                                itemType = "FILE",
+                                displayName = document.displayName,
+                                documentUri = document.uri.toString(),
+                                riskLevel = "NOT_SCANNED",
+                                reason = "The calculated SHA-256 value was invalid and could not be checked",
+                                detectedAtEpochMillis = System.currentTimeMillis()
+                            )
+                        )
                         ScanRisk.NOT_SCANNED
                     }
                 }
@@ -159,6 +170,17 @@ class ScanCoordinator @Inject constructor(
                         is HashVerdict.InvalidHash -> {
                             appHasInvalidHash = true
                             appHasInvalidHashVerdict = true
+                            findingDao.insert(
+                                ScanFindingEntity(
+                                    scanId = scanId,
+                                    itemType = "APP_APK",
+                                    displayName = app.displayName,
+                                    packageName = app.packageName,
+                                    riskLevel = "NOT_SCANNED",
+                                    reason = "The calculated SHA-256 value for APK ${apk.file.name} was invalid and could not be checked",
+                                    detectedAtEpochMillis = System.currentTimeMillis()
+                                )
+                            )
                         }
                     }
                 }
