@@ -9,6 +9,7 @@ import com.safescan.scanner.detection.MalwareDetectionEngine
 import com.safescan.scanner.detection.SignatureLookup
 import com.safescan.scanner.hash.ApkHashing
 import com.safescan.scanner.hash.Sha256Hasher
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.take
@@ -16,24 +17,15 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScanCoordinatorCancellationTest {
     @Test
     fun cancellingQuickScanAfterStartPersistsCancelledSession() = runBlocking {
         val sessions = RecordingScanSessionDao()
-        val findings = EmptyScanFindingDao()
-        val coordinator = ScanCoordinator(
-            sessionDao = sessions,
-            findingDao = findings,
-            apkHashing = ApkHashing(Sha256Hasher()),
-            hasher = Sha256Hasher(),
-            detectionEngine = MalwareDetectionEngine(object : SignatureLookup {
-                override suspend fun find(sha256: String) = null
-            })
-        )
-
-        val progress = coordinator.quickScan(emptyList()).take(1).toList()
+        val findings = RecordingScanFindingDao()
+        val progress = coordinator(sessions, findings).quickScan(emptyList()).take(1).toList()
 
         assertEquals(1, progress.size)
         assertEquals(0, (progress.single() as ScanProgress.Started).totalItems)
@@ -45,7 +37,65 @@ class ScanCoordinatorCancellationTest {
         assertNotNull(saved?.completedAtEpochMillis)
     }
 
-    private class RecordingScanSessionDao : ScanSessionDao {
+    @Test
+    fun unreadableApkSplitIsRecordedAsIncompleteScan() = runBlocking {
+        val readable = File.createTempFile("safescan-coordinator-readable", ".apk")
+        readable.writeText("test apk content")
+        val missing = File(readable.parentFile, "missing-split-test.apk")
+        val sessions = RecordingScanSessionDao()
+        val findings = RecordingScanFindingDao()
+
+        try {
+            val progress = coordinator(sessions, findings).quickScan(
+                listOf(InstalledApk("com.example.app", "Example app", listOf(readable.absolutePath, missing.absolutePath)))
+            ).toList()
+
+            val item = progress.filterIsInstance<ScanProgress.ItemCompleted>().single()
+            assertEquals(ScanRisk.NOT_SCANNED, item.risk)
+            assertEquals(1, (progress.last() as ScanProgress.Finished).errors)
+            assertEquals("COMPLETED_WITH_ERRORS", sessions.savedSession?.status)
+            assertEquals(1, sessions.savedSession?.scannedItemCount)
+            assertTrue(findings.savedFindings.any { it.riskLevel == "NOT_SCANNED" })
+        } finally {
+            readable.delete()
+        }
+    }
+
+    @Test
+    fun unexpectedFinalizationFailurePersistsFailedStateAndRethrows() = runBlocking {
+        val sessions = RecordingScanSessionDao(failFirstRead = true)
+        val findings = RecordingScanFindingDao()
+        var thrown: IllegalStateException? = null
+
+        try {
+            coordinator(sessions, findings).quickScan(emptyList()).toList()
+        } catch (error: IllegalStateException) {
+            thrown = error
+        }
+
+        assertNotNull(thrown)
+        assertEquals("database read failed", thrown?.message)
+        assertEquals("FAILED", sessions.savedSession?.status)
+        assertEquals("Scan stopped unexpectedly: IllegalStateException", sessions.savedSession?.errorMessage)
+        assertNotNull(sessions.savedSession?.completedAtEpochMillis)
+    }
+
+    private fun coordinator(
+        sessions: RecordingScanSessionDao,
+        findings: RecordingScanFindingDao
+    ) = ScanCoordinator(
+        sessionDao = sessions,
+        findingDao = findings,
+        apkHashing = ApkHashing(Sha256Hasher()),
+        hasher = Sha256Hasher(),
+        detectionEngine = MalwareDetectionEngine(object : SignatureLookup {
+            override suspend fun find(sha256: String) = null
+        })
+    )
+
+    private class RecordingScanSessionDao(
+        private var failFirstRead: Boolean = false
+    ) : ScanSessionDao {
         var savedSession: ScanSessionEntity? = null
 
         override suspend fun insertOrReplace(session: ScanSessionEntity) {
@@ -56,23 +106,36 @@ class ScanCoordinatorCancellationTest {
         override fun observeWithFindings(): Flow<List<ScanSessionWithFindings>> = emptyFlow()
         override fun observeRecentWithFindings(limit: Int): Flow<List<ScanSessionWithFindings>> = emptyFlow()
         override fun observeWithFindings(scanId: String): Flow<ScanSessionWithFindings?> = emptyFlow()
-        override suspend fun findById(scanId: String): ScanSessionEntity? =
-            savedSession?.takeIf { it.scanId == scanId }
+        override suspend fun findById(scanId: String): ScanSessionEntity? {
+            if (failFirstRead) {
+                failFirstRead = false
+                throw IllegalStateException("database read failed")
+            }
+            return savedSession?.takeIf { it.scanId == scanId }
+        }
         override fun observeRecent(limit: Int): Flow<List<ScanSessionEntity>> = emptyFlow()
         override suspend fun deleteById(scanId: String) = Unit
         override suspend fun deleteOlderThan(cutoffEpochMillis: Long): Int = 0
         override fun observeCount(): Flow<Int> = emptyFlow()
     }
 
-    private class EmptyScanFindingDao : ScanFindingDao {
-        override suspend fun insert(finding: ScanFindingEntity): Long = 1L
-        override suspend fun insertAll(findings: List<ScanFindingEntity>) = Unit
+    private class RecordingScanFindingDao : ScanFindingDao {
+        val savedFindings = mutableListOf<ScanFindingEntity>()
+
+        override suspend fun insert(finding: ScanFindingEntity): Long {
+            savedFindings += finding
+            return savedFindings.size.toLong()
+        }
+        override suspend fun insertAll(findings: List<ScanFindingEntity>) {
+            savedFindings += findings
+        }
         override fun observeAll(): Flow<List<ScanFindingEntity>> = emptyFlow()
         override fun observeForScan(scanId: String): Flow<List<ScanFindingEntity>> = emptyFlow()
         override suspend fun findById(findingId: Long): ScanFindingEntity? = null
         override suspend fun updateAction(findingId: Long, action: String) = Unit
-        override suspend fun countForScan(scanId: String): Int = 0
-        override suspend fun countDetectionsForScan(scanId: String): Int = 0
+        override suspend fun countForScan(scanId: String): Int = savedFindings.count { it.scanId == scanId }
+        override suspend fun countDetectionsForScan(scanId: String): Int =
+            savedFindings.count { it.scanId == scanId && it.riskLevel == "MALICIOUS" }
         override suspend fun deleteForScan(scanId: String) = Unit
     }
 }
