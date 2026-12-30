@@ -33,7 +33,7 @@ class AndroidPackageNameTest {
 
     @Test
     fun rejectsApplicationIdsLongerThanAndroidLimit() {
-        val value = "a".repeat(250) + ".app"
+        val value = "a".repeat(252) + ".app"
         assertFalse(AndroidPackageName.isValid(value))
     }
 }
