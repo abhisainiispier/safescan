@@ -104,7 +104,9 @@ fun SafeScanApp(
     val activeTab = AppTab.valueOf(selectedTab)
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingFinding by remember { mutableStateOf<ScanFindingEntity?>(null) }
-    val history by historyRepository.observeHistory().collectAsStateWithLifecycle(initialValue = emptyList())
+    var historyLimit by rememberSaveable { mutableStateOf(100) }
+    val history by historyRepository.observeHistory(historyLimit).collectAsStateWithLifecycle(initialValue = emptyList())
+    val totalHistoryCount by historyRepository.observeHistoryCount().collectAsStateWithLifecycle(initialValue = 0)
 
     Scaffold(
         topBar = {
@@ -138,7 +140,7 @@ fun SafeScanApp(
     ) { innerPadding ->
         when (activeTab) {
             AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit)
-            AppTab.HISTORY -> HistoryScreen(history, innerPadding) { pendingFinding = it }
+            AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
     }
@@ -337,7 +339,7 @@ private fun ActionCard(
 }
 
 @Composable
-private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: PaddingValues, onFindingAction: (ScanFindingEntity) -> Unit) {
+private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
     val filteredHistory = history.filter { entry ->
@@ -384,7 +386,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
                 singleLine = true,
                 label = { Text("Search scans or findings") }
             )
-            Text("${filteredHistory.size} of ${history.size} scans", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${filteredHistory.size} matching • Showing ${history.size} of $totalHistoryCount saved scans", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (filteredHistory.isEmpty()) {
             item {
@@ -431,6 +433,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
                             }
                         }
                     }
+                }
+            }
+        }
+        if (history.size < totalHistoryCount) {
+            item {
+                OutlinedButton(onClick = onLoadOlder, modifier = Modifier.fillMaxWidth()) {
+                    Text("Load older scans")
                 }
             }
         }
