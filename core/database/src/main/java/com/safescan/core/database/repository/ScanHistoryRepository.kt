@@ -26,6 +26,8 @@ class ScanHistoryRepository @Inject constructor(
         }
     }
 
+    fun observeHistoryCount(): Flow<Int> = sessions.observeCount()
+
     fun observeSession(scanId: String): Flow<ScanHistoryEntry?> =
         sessions.observeWithFindings(scanId).map { entry ->
             entry?.let { ScanHistoryEntry(it.session, it.findings) }
