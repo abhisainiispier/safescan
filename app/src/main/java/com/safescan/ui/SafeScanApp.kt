@@ -205,7 +205,7 @@ private fun HomeScreen(
                             Icon(if (scanState.detections == 0) Icons.Default.Shield else Icons.Default.WarningAmber, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(if (scanState.detections > 0) "Review detections" else "Device check", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(if (scanState.detections > 0) "Action recommended" else if (scanState.running) "Scan in progress" else "You are in control", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(scanState.title, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -223,8 +223,14 @@ private fun HomeScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricPill("Detections", scanState.detections.toString(), Icons.Default.WarningAmber)
-                        MetricPill("Needs review", scanState.errors.toString(), Icons.Default.ManageSearch)
+                        MetricPill("Threats", scanState.detections.toString(), Icons.Default.WarningAmber)
+                        MetricPill("Review", scanState.errors.toString(), Icons.Default.ManageSearch)
+                    }
+                    if (!scanState.running) {
+                        Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Text("  Scan device now")
+                        }
                     }
                 }
             }
