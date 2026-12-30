@@ -320,16 +320,27 @@ private fun HomeScreen(
                 Column(Modifier.fillMaxWidth().animateContentSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                            Icon(if (scanState.detections > 0) Icons.Default.WarningAmber else Icons.Default.Shield, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(26.dp))
+                            Icon(if (scanState.detections > 0 || scanState.errors > 0) Icons.Default.WarningAmber else Icons.Default.Shield, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(26.dp))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(when {
                                 scanState.running -> "Scanning your device"
                                 !scanState.hasScanResult -> "Ready to scan"
-                                scanState.detections > 0 || scanState.errors > 0 -> "Attention recommended"
+                                scanState.detections > 0 -> "Threats detected"
+                                scanState.errors > 0 -> "Scan needs review"
                                 else -> "No known threats found"
                             }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text(if (scanState.running) scanState.title else if (scanState.hasScanResult) "Latest scan result" else "Run a scan to check visible apps", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                when {
+                                    scanState.running -> scanState.title
+                                    !scanState.hasScanResult -> "Run a scan to check visible apps"
+                                    scanState.detections > 0 -> "${scanState.detections} known threat(s) detected"
+                                    scanState.errors > 0 -> "${scanState.errors} item(s) could not be fully checked"
+                                    else -> "Latest scan completed successfully"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                     if (scanState.running) {
