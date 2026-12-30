@@ -22,10 +22,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build combined Android hash feed
+      - name: Test Android dataset feed builder
+        working-directory: scripts
+        run: python -m unittest -v
+
+      - name: Build Android malware hash feed
         env:
           AUTHKEY: ${{ secrets.AUTHKEY }}
-          DROIDWARE_CSV: data/Droidware_Android_Malware_Dataset.csv
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: python scripts/build_signature_feed.py
 
@@ -48,4 +51,4 @@ jobs:
           publish_branch: gh-pages
           publish_dir: ./public
           force_orphan: true
-          commit_message: "Publish SafeScan definitions"
+          commit_message: "Publish SafeScan Android malware definitions"
