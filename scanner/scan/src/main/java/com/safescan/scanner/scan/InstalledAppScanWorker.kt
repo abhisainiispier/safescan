@@ -21,7 +21,7 @@ class InstalledAppScanWorker @AssistedInject constructor(
         val packageName = inputData.getString(KEY_PACKAGE_NAME)
             ?.takeIf { it.isNotBlank() } ?: return Result.failure()
 
-        if (runAttemptCount >= MAX_ATTEMPTS) return Result.failure()
+        if (!InstalledAppScanRetryPolicy.shouldRetry(runAttemptCount)) return Result.failure()
 
         val app = try {
             installedAppSource.getInstalledApp(packageName)
@@ -51,6 +51,13 @@ class InstalledAppScanWorker @AssistedInject constructor(
     companion object {
         const val KEY_PACKAGE_NAME = "package_name"
         const val TAG = "installed-app-scan"
-        private const val MAX_ATTEMPTS = 5
     }
+}
+
+/** Keeps package-source retries bounded; attempt count zero is the first execution. */
+internal object InstalledAppScanRetryPolicy {
+    private const val MAX_RETRIES = 5
+
+    fun shouldRetry(runAttemptCount: Int): Boolean =
+        runAttemptCount < MAX_RETRIES
 }
