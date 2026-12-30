@@ -540,8 +540,22 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
         item {
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Privacy & detection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Scans run locally. A missing signature match does not prove an app or file is safe.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("What SafeScan checks", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("• APK files for installed apps visible to Android")
+                    Text("• Files and folders that you explicitly select")
+                    Text("• Sensitive permissions requested by visible apps")
+                    Text("• File hashes against the locally stored signature database")
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Important protection limits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("SafeScan does not currently provide continuous, real-time file protection.")
+                    Text("Android package visibility can hide some installed apps from scans.")
+                    Text("A clean scan means no known signature match was found in the items checked. It is not a guarantee that the device or files are malware-free.")
+                    Text("Scans and hash matching run on your device. Signature updates require network access when configured.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
