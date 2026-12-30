@@ -1,8 +1,13 @@
 package com.safescan.scanner.scan
 
 import android.content.ContentResolver
+import android.database.Cursor
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import com.safescan.core.database.dao.FileFingerprintDao
 import com.safescan.core.database.dao.ScanFindingDao
 import com.safescan.core.database.dao.ScanSessionDao
+import com.safescan.core.database.entity.FileFingerprintEntity
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.entity.ScanSessionEntity
 import com.safescan.scanner.detection.HashVerdict
@@ -17,6 +22,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withContext
 
 /**
  * Executes scans over explicitly supplied inputs. It records only confirmed
@@ -26,6 +32,7 @@ import kotlinx.coroutines.withContext
 class ScanCoordinator @Inject constructor(
     private val sessionDao: ScanSessionDao,
     private val findingDao: ScanFindingDao,
+    private val fingerprintDao: FileFingerprintDao,
     private val apkHashing: ApkHashing,
     private val hasher: Sha256Hasher,
     private val detectionEngine: MalwareDetectionEngine
@@ -50,7 +57,16 @@ class ScanCoordinator @Inject constructor(
         emit(ScanProgress.Started(scanId, documents.size))
         for ((index, document) in documents.withIndex()) {
             try {
-                val hash = hasher.hashUri(contentResolver, document.uri)
+                val metadata = readMetadata(contentResolver, document.uri)
+                val cached = fingerprintDao.find(document.uri.toString())
+                    ?.takeIf {
+                        FileFingerprintCachePolicy.canReuse(it, metadata?.sizeBytes, metadata?.lastModifiedEpochMillis)
+                    }
+                val hash = if (cached != null) {
+                    com.safescan.scanner.hash.HashResult(cached.sha256, cached.sizeBytes)
+                } else {
+                    hasher.hashUri(contentResolver, document.uri)
+                }
                 val risk = when (val verdict = detectionEngine.check(hash.sha256)) {
                     is HashVerdict.KnownThreat -> {
                         detections++
@@ -84,6 +100,19 @@ class ScanCoordinator @Inject constructor(
                         )
                         ScanRisk.NOT_SCANNED
                     }
+                }
+                if (risk != ScanRisk.NOT_SCANNED && metadata?.sizeBytes != null && metadata.lastModifiedEpochMillis != null) {
+                    fingerprintDao.save(
+                        FileFingerprintEntity(
+                            documentUri = document.uri.toString(),
+                            displayName = document.displayName,
+                            sizeBytes = metadata.sizeBytes,
+                            lastModifiedEpochMillis = metadata.lastModifiedEpochMillis,
+                            sha256 = hash.sha256,
+                            lastScannedAtEpochMillis = System.currentTimeMillis(),
+                            lastKnownRiskLevel = risk.name
+                        )
+                    )
                 }
                 scanned++
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, risk))
@@ -226,6 +255,34 @@ class ScanCoordinator @Inject constructor(
             markFailed(scanId, scanned, error)
             throw error
         }
+    }
+
+    private data class DocumentMetadata(val sizeBytes: Long?, val lastModifiedEpochMillis: Long?)
+
+    private suspend fun readMetadata(resolver: ContentResolver, uri: android.net.Uri): DocumentMetadata? =
+        withContext(Dispatchers.IO) {
+            try {
+                resolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (!cursor.moveToFirst()) return@withContext null
+                    DocumentMetadata(
+                        sizeBytes = cursor.longOrNull(OpenableColumns.SIZE),
+                        lastModifiedEpochMillis = cursor.longOrNull(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                    )
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    private fun Cursor.longOrNull(columnName: String): Long? {
+        val index = getColumnIndex(columnName)
+        return if (index >= 0 && !isNull(index)) getLong(index) else null
     }
 
     private suspend fun markFailed(scanId: String, scanned: Int, error: Exception) =

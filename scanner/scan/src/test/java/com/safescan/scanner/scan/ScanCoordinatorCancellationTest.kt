@@ -1,8 +1,10 @@
 package com.safescan.scanner.scan
 
+import com.safescan.core.database.dao.FileFingerprintDao
 import com.safescan.core.database.dao.ScanFindingDao
 import com.safescan.core.database.dao.ScanSessionDao
 import com.safescan.core.database.dao.ScanSessionWithFindings
+import com.safescan.core.database.entity.FileFingerprintEntity
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.entity.ScanSessionEntity
 import com.safescan.scanner.detection.MalwareDetectionEngine
@@ -233,10 +235,22 @@ class ScanCoordinatorCancellationTest {
     ) = ScanCoordinator(
         sessionDao = sessions,
         findingDao = findings,
+        fingerprintDao = RecordingFileFingerprintDao(),
         apkHashing = ApkHashing(Sha256Hasher()),
         hasher = Sha256Hasher(),
         detectionEngine = MalwareDetectionEngine(lookup)
     )
+
+    private class RecordingFileFingerprintDao : FileFingerprintDao {
+        private val fingerprints = mutableMapOf<String, FileFingerprintEntity>()
+        override suspend fun save(fingerprint: FileFingerprintEntity) {
+            fingerprints[fingerprint.documentUri] = fingerprint
+        }
+        override suspend fun find(documentUri: String): FileFingerprintEntity? = fingerprints[documentUri]
+        override fun observeAll(): Flow<List<FileFingerprintEntity>> = emptyFlow()
+        override suspend fun delete(documentUri: String) { fingerprints.remove(documentUri) }
+        override suspend fun clear() { fingerprints.clear() }
+    }
 
     private class RecordingScanSessionDao(
         private var failFirstRead: Boolean = false,
