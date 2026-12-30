@@ -67,6 +67,10 @@ sha256<TAB>threat-name<TAB>confidence<TAB>first-seen-epoch-millis
 
 The downloaded feed must be accompanied by a valid detached signature and supported metadata. Configure the feed endpoint, signature endpoint and trusted RSA public key through the project's signature update configuration before enabling updates. Keep the corresponding private signing key outside this repository and outside the client app.
 
+## Malware signature dataset
+
+The signed definitions pipeline currently imports Android APK SHA-256 indicators from MalwareBazaar recent detections. It retrieves metadata only and never downloads malware samples. See [the dataset and feed documentation](docs/MALWARE_DATASET.md) for source details and required GitHub Actions secrets.
+
 ## Security limitations
 
 - Hash-based detection only identifies files whose hashes are present in the configured signature database.
