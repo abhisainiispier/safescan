@@ -566,8 +566,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
+                            val scanIcon = when (entry.session.scanType.uppercase()) {
+                                "QUICK", "APP" -> Icons.Default.Apps
+                                "FILE", "FOLDER" -> Icons.Default.FolderOpen
+                                else -> Icons.Default.History
+                            }
                             Icon(
-                                if (needsAttention) Icons.Default.WarningAmber else Icons.Default.History,
+                                if (needsAttention) Icons.Default.WarningAmber else scanIcon,
                                 contentDescription = null,
                                 tint = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(29.dp)
