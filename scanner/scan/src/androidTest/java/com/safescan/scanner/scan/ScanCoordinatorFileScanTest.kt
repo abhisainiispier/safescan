@@ -92,6 +92,22 @@ class ScanCoordinatorFileScanTest {
     }
 
     @Test
+    fun cancellingFileScanAfterStartPersistsCancelledSession() = runBlocking {
+        val progress = coordinator().fileScan(
+            resolver,
+            listOf(SelectedDocument(documentUri("cancelled"), "cancelled.apk"))
+        ).take(1).toList()
+
+        assertEquals(1, progress.size)
+        assertTrue(progress.single() is ScanProgress.Started)
+        assertEquals("CANCELLED", sessions.savedSession?.status)
+        assertEquals(0, sessions.savedSession?.scannedItemCount)
+        assertEquals("Scan cancelled by the user", sessions.savedSession?.errorMessage)
+        assertTrue(sessions.savedSession?.completedAtEpochMillis != null)
+        assertTrue(findings.savedFindings.isEmpty())
+    }
+
+    @Test
     fun recordsKnownThreatAndPersistsFinding() = runBlocking {
         val digest = Sha256Hasher().hashFile(file).sha256
         val progress = coordinator(object : SignatureLookup {
