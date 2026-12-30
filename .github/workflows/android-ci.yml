@@ -16,38 +16,121 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed components
+        id: changes
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          android=false
+          database=false
+          feed=false
+          release=false
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            android=true
+            database=true
+            feed=true
+            release=true
+          else
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base="$PR_BASE"
+              head="$PR_HEAD"
+            else
+              base="$PUSH_BEFORE"
+              head="$PUSH_SHA"
+            fi
+
+            if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+              android=true
+              database=true
+              feed=true
+              release=true
+            else
+              git diff --name-only "$base" "$head" > "$RUNNER_TEMP/changed-files.txt"
+              cat "$RUNNER_TEMP/changed-files.txt"
+              while IFS= read -r file; do
+                [[ -n "$file" ]] || continue
+                case "$file" in
+                  app/*|core/*|scanner/*|feature/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml|.github/workflows/android-ci.yml)
+                    android=true
+                    ;;
+                esac
+                case "$file" in
+                  core/database/*)
+                    database=true
+                    ;;
+                esac
+                case "$file" in
+                  scripts/*|public/*|.github/workflows/signature-feed.yml)
+                    feed=true
+                    ;;
+                esac
+                case "$file" in
+                  app/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                    release=true
+                    ;;
+                esac
+              done < "$RUNNER_TEMP/changed-files.txt"
+            fi
+          fi
+
+          {
+            echo "android=$android"
+            echo "database=$database"
+            echo "feed=$feed"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Selected stages: android=$android database=$database feed=$feed release=$release"
 
       - name: Set up JDK 17
+        if: steps.changes.outputs.android == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
+        if: steps.changes.outputs.android == 'true'
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
       - name: Set up Python for feed tests
+        if: steps.changes.outputs.feed == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Test malware feed builder
+        if: steps.changes.outputs.feed == 'true'
         run: python -m unittest discover -s scripts -p 'test_*.py' -v
 
       - name: Set up Gradle
+        if: steps.changes.outputs.android == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
 
       - name: Generate Gradle wrapper
+        if: steps.changes.outputs.android == 'true'
         run: gradle wrapper --gradle-version 9.6.0 --distribution-type bin
 
       - name: Run unit tests
+        if: steps.changes.outputs.android == 'true'
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Run Room instrumentation tests
+        if: steps.changes.outputs.database == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
@@ -61,13 +144,17 @@ jobs:
           force-avd-creation: true
           emulator-boot-timeout: 600
           script: ./gradlew :core:database:connectedDebugAndroidTest --stacktrace
+
       - name: Assemble debug APK
+        if: steps.changes.outputs.android == 'true'
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Assemble minified release APK
+        if: steps.changes.outputs.release == 'true'
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Enforce release APK size target
+        if: steps.changes.outputs.release == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -86,6 +173,7 @@ jobs:
           fi
 
       - name: Verify Room schema export
+        if: steps.changes.outputs.database == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -97,13 +185,16 @@ jobs:
           find "$schema_dir" -type f -name '*.json' -print
 
       - name: Upload Room schema
+        if: steps.changes.outputs.database == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: safescan-room-schema
           path: core/database/schemas/**/*.json
           if-no-files-found: error
           retention-days: 14
+
       - name: Upload debug APK
+        if: steps.changes.outputs.android == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: safescan-debug-apk
@@ -112,6 +203,7 @@ jobs:
           retention-days: 14
 
       - name: Upload release APK
+        if: steps.changes.outputs.release == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: safescan-release-apk
