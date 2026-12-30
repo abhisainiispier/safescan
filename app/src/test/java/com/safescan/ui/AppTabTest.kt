@@ -5,14 +5,14 @@ import org.junit.Test
 
 class AppTabTest {
     @Test
-    fun navigationContainsExactlyThreeDestinations() {
-        assertEquals(3, AppTab.entries.size)
+    fun navigationContainsExactlyFourDestinations() {
+        assertEquals(4, AppTab.entries.size)
     }
 
     @Test
     fun navigationLabelsAreStable() {
         assertEquals(
-            listOf("Home", "History", "Settings"),
+            listOf("Home", "Scan", "History", "Settings"),
             AppTab.entries.map(AppTab::title)
         )
     }
