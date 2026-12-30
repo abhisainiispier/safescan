@@ -54,10 +54,10 @@ class InstalledAppScanWorker @AssistedInject constructor(
     }
 }
 
-/** Keeps package-source retries bounded; attempt count zero is the first execution. */
+/** Allows the initial execution plus five retries; attempt count zero is the first execution. */
 internal object InstalledAppScanRetryPolicy {
     private const val MAX_RETRIES = 5
 
     fun shouldRetry(runAttemptCount: Int): Boolean =
-        runAttemptCount < MAX_RETRIES
+        runAttemptCount <= MAX_RETRIES
 }
