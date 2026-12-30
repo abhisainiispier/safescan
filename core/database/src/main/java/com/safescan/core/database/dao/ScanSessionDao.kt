@@ -25,15 +25,16 @@ interface ScanSessionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrReplace(session: ScanSessionEntity)
 
-    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC")
+    // scanId is a deterministic tie-breaker when sessions share a timestamp.
+    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC, scanId DESC")
     fun observeAll(): Flow<List<ScanSessionEntity>>
 
     @Transaction
-    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC")
+    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC, scanId DESC")
     fun observeWithFindings(): Flow<List<ScanSessionWithFindings>>
 
     @Transaction
-    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC LIMIT :limit")
+    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC, scanId DESC LIMIT :limit")
     fun observeRecentWithFindings(limit: Int): Flow<List<ScanSessionWithFindings>>
 
     @Transaction
@@ -43,7 +44,7 @@ interface ScanSessionDao {
     @Query("SELECT * FROM scan_sessions WHERE scanId = :scanId LIMIT 1")
     suspend fun findById(scanId: String): ScanSessionEntity?
 
-    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC LIMIT :limit")
+    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC, scanId DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<ScanSessionEntity>>
 
     @Query("DELETE FROM scan_sessions WHERE scanId = :scanId")

@@ -71,6 +71,41 @@ class SafeScanDatabaseTest {
     }
 
     @Test
+    fun historyOrderingIsStableWhenSessionsShareStartTime() = runBlocking {
+        val dao = database.scanSessionDao()
+        dao.insertOrReplace(
+            ScanSessionEntity(
+                scanId = "scan-a",
+                scanType = "QUICK",
+                startedAtEpochMillis = 500L,
+                status = "COMPLETED"
+            )
+        )
+        dao.insertOrReplace(
+            ScanSessionEntity(
+                scanId = "scan-c",
+                scanType = "FILE",
+                startedAtEpochMillis = 500L,
+                status = "CANCELLED"
+            )
+        )
+        dao.insertOrReplace(
+            ScanSessionEntity(
+                scanId = "scan-b",
+                scanType = "QUICK",
+                startedAtEpochMillis = 400L,
+                status = "COMPLETED_WITH_ERRORS"
+            )
+        )
+
+        val sessions = dao.observeAll().first()
+        val recent = dao.observeRecent(2).first()
+
+        assertEquals(listOf("scan-c", "scan-a", "scan-b"), sessions.map { it.scanId })
+        assertEquals(listOf("scan-c", "scan-a"), recent.map { it.scanId })
+    }
+
+    @Test
     fun deletingSessionCascadesToFindings() = runBlocking {
         database.scanSessionDao().insertOrReplace(
             ScanSessionEntity(
