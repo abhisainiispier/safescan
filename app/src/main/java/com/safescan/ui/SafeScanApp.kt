@@ -2,6 +2,7 @@ package com.safescan.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -152,7 +153,7 @@ fun SafeScanApp(
         }
     ) { innerPadding ->
         when (activeTab) {
-            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit)
+            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
             AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan)
             AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
@@ -272,7 +273,9 @@ private fun HomeScreen(
     onFolderScan: () -> Unit,
     onIndividualFileScan: () -> Unit,
     onPermissionAudit: () -> Unit,
-    onCancelPermissionAudit: () -> Unit
+    onCancelPermissionAudit: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
@@ -359,7 +362,16 @@ private fun HomeScreen(
             }
         }
         item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionCard(modifier = Modifier.weight(1f), icon = Icons.Default.Security, title = "Permission Advisor", subtitle = "Review app permissions", onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning)
+                ActionCard(modifier = Modifier.weight(1f), icon = Icons.Default.SystemSecurityUpdate, title = "Malware Database", subtitle = "View definitions status", onClick = onOpenSettings, enabled = true)
+            }
+        }
+        item {
             ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.ManageSearch, title = "Scan selected files", subtitle = "Choose one or more files to scan", onClick = onIndividualFileScan, enabled = !scanState.running)
+        }
+        item {
+            ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.History, title = "Scan History", subtitle = "View previous scan results", onClick = onOpenHistory, enabled = true)
         }
         item {
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -505,7 +517,10 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             Text("Your recent scans and items that need attention.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 listOf("ALL" to "All", "DETECTIONS" to "Detections", "NEEDS_REVIEW" to "Needs review", "CANCELLED" to "Cancelled").forEach { (value, label) ->
                     FilterChip(
                         selected = selectedFilter == value,
