@@ -71,7 +71,7 @@ jobs:
                   core/database/*)
                     database=true
                     ;;
-                  scanner/scan/src/androidTest/*|scanner/scan/build.gradle.kts)
+                  scanner/scan/src/androidTest/*|scanner/scan/build.gradle.kts|.github/workflows/android-ci.yml)
                     scan_instrumentation=true
                     ;;
                 esac
