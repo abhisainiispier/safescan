@@ -82,7 +82,10 @@ data class DashboardScanState(
     val detections: Int = 0,
     val errors: Int = 0,
     val latestItem: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val auditRunning: Boolean = false,
+    val auditCompleted: Int = 0,
+    val auditTotal: Int = 0
 ) {
     val progress: Float get() = if (total <= 0) 0f else (completed.toFloat() / total).coerceIn(0f, 1f)
 }
@@ -98,6 +101,7 @@ fun SafeScanApp(
     onFolderScan: () -> Unit,
     onIndividualFileScan: () -> Unit,
     onPermissionAudit: () -> Unit,
+    onCancelPermissionAudit: () -> Unit,
     onFindingAction: (ScanFindingEntity) -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
@@ -139,7 +143,7 @@ fun SafeScanApp(
         }
     ) { innerPadding ->
         when (activeTab) {
-            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit)
+            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit)
             AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
@@ -170,7 +174,8 @@ private fun HomeScreen(
     onCancelScan: () -> Unit,
     onFolderScan: () -> Unit,
     onIndividualFileScan: () -> Unit,
-    onPermissionAudit: () -> Unit
+    onPermissionAudit: () -> Unit,
+    onCancelPermissionAudit: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
@@ -251,8 +256,15 @@ private fun HomeScreen(
                         Text(" Permission audit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
                     Text("Review sensitive permissions requested by apps visible to Android. Android may hide some preinstalled or non-launchable apps from this list.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton(onClick = onPermissionAudit, modifier = Modifier.fillMaxWidth()) {
-                        Text("Audit visible apps")
+                    FilledTonalButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (scanState.auditRunning) "Audit in progress" else "Audit visible apps")
+                    }
+                    if (scanState.auditRunning) {
+                        LinearProgressIndicator(progress = { if (scanState.auditTotal > 0) (scanState.auditCompleted.toFloat() / scanState.auditTotal).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
+                        Text("Reviewed ${scanState.auditCompleted} of ${scanState.auditTotal} apps")
+                        OutlinedButton(onClick = onCancelPermissionAudit, modifier = Modifier.fillMaxWidth()) {
+                            Text("Cancel permission audit")
+                        }
                     }
                     if (permissionAudits.isNotEmpty()) {
                         Text("Reviewed ${permissionAudits.size} apps • High risk: ${permissionAudits.sumOf { it.highRiskCount }} • Medium risk: ${permissionAudits.sumOf { it.mediumRiskCount }}")
