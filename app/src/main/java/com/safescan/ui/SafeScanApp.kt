@@ -559,9 +559,9 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             }
         }
         items(filteredHistory, key = { it.session.scanId }) { entry ->
+            val normalizedStatus = entry.session.status.uppercase()
             val needsAttention = entry.session.detectionCount > 0 ||
-                entry.session.status.equals("CANCELLED", ignoreCase = true) ||
-                entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true) ||
+                normalizedStatus in setOf("CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED") ||
                 !entry.session.errorMessage.isNullOrBlank()
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -616,6 +616,11 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             Text("${formatTimestamp(entry.session.startedAtEpochMillis)}  ·  Duration: ${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${entry.session.scannedItemCount} items checked · ${entry.session.detectionCount} threats found", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             StatusTag(entry.session.status)
+                            Text(
+                                scanStatusDescription(entry.session.status, entry.session.detectionCount, entry.session.scannedItemCount),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Icon(
                             Icons.Default.ChevronRight,
@@ -819,6 +824,21 @@ private fun SettingsFeature(icon: androidx.compose.ui.graphics.vector.ImageVecto
         Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
+
+private fun scanStatusDescription(status: String, detections: Int, scannedItems: Int): String =
+    when (status.uppercase()) {
+        "RUNNING" -> "Scan is still in progress."
+        "COMPLETED" -> if (detections > 0) {
+            "$detections known threat match(es) found."
+        } else {
+            "Scan finished. No known signature matches were found in $scannedItems checked item(s)."
+        }
+        "COMPLETED_WITH_ERRORS" -> "Scan finished, but some items could not be checked. Review the findings and error details."
+        "CANCELLED" -> "Scan was cancelled before all items were checked."
+        "FAILED", "ERROR" -> "Scan did not finish. Check the error details before relying on this result."
+        "NOT_SCANNED" -> "Some items were not scanned and need review."
+        else -> "Scan status: ${status.replace('_', ' ').lowercase()}."
+    }
 
 private fun formatTimestamp(epochMillis: Long): String =
     DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
