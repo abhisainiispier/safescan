@@ -190,8 +190,8 @@ private fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Check your device’s security.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Security at a glance", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Your security, at a glance", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Scan apps and files. Review app permissions.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -246,13 +246,13 @@ private fun HomeScreen(
             }
         }
         item {
-            Text("Protection tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Choose what you want SafeScan to check.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Your protection tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Tools currently available in SafeScan.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.Apps,
-                    title = "App scan",
+                    title = "App Scanner",
                     subtitle = "Check installed apps",
                     onClick = onQuickScan,
                     enabled = !scanState.running
@@ -260,7 +260,7 @@ private fun HomeScreen(
                 ActionCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.FolderOpen,
-                    title = "File scan",
+                    title = "File Scanner",
                     subtitle = "Check files and folders",
                     onClick = onFolderScan,
                     enabled = !scanState.running
@@ -268,7 +268,7 @@ private fun HomeScreen(
             }
         }
         item {
-            ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.ManageSearch, title = "Select individual files", subtitle = "Choose one or more files to scan", onClick = onIndividualFileScan, enabled = !scanState.running)
+            ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.ManageSearch, title = "Scan selected files", subtitle = "Choose one or more files to scan", onClick = onIndividualFileScan, enabled = !scanState.running)
         }
         item {
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
