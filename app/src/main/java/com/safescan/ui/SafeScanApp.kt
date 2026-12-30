@@ -79,7 +79,6 @@ import com.safescan.scanner.permissions.AppPermissionAudit
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.launch
 
 data class DashboardScanState(
     val running: Boolean = false,
@@ -637,14 +636,9 @@ private fun StatusTag(value: String) {
 private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val context = LocalContext.current
     val state = remember(context) { SignatureUpdateState(context) }
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
         SignatureUpdateConfig.SIGNATURE_URL.isNotBlank() &&
         SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isNotBlank()
-    androidx.compose.runtime.LaunchedEffect(snackbarHostState) {
-        // Keep update feedback attached to the settings screen's existing snackbar host.
-    }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -670,11 +664,11 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                     Button(
                         onClick = {
                             SignatureUpdateScheduler.updateNow(context)
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    "Update check queued. It will run when network access is available."
-                                )
-                            }
+                            android.widget.Toast.makeText(
+                                context,
+                                "Update check queued. Waiting for network if needed.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
                         },
                         enabled = configured,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
