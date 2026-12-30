@@ -3,14 +3,13 @@ package com.safescan.core.database.dao
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Insert
-import androidx.room.Relation
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Relation
 import androidx.room.Transaction
+import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.entity.ScanSessionEntity
 import kotlinx.coroutines.flow.Flow
-
-
 
 data class ScanSessionWithFindings(
     @Embedded val session: ScanSessionEntity,
@@ -18,7 +17,7 @@ data class ScanSessionWithFindings(
         parentColumn = "scanId",
         entityColumn = "scanId"
     )
-    val findings: List<com.safescan.core.database.entity.ScanFindingEntity>
+    val findings: List<ScanFindingEntity>
 )
 
 @Dao
@@ -32,6 +31,10 @@ interface ScanSessionDao {
     @Transaction
     @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC")
     fun observeWithFindings(): Flow<List<ScanSessionWithFindings>>
+
+    @Transaction
+    @Query("SELECT * FROM scan_sessions ORDER BY startedAtEpochMillis DESC LIMIT :limit")
+    fun observeRecentWithFindings(limit: Int): Flow<List<ScanSessionWithFindings>>
 
     @Transaction
     @Query("SELECT * FROM scan_sessions WHERE scanId = :scanId LIMIT 1")
