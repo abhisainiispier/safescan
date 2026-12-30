@@ -212,6 +212,8 @@ class ScanCoordinator @Inject constructor(
                         detectedAtEpochMillis = System.currentTimeMillis()
                     )
                 )
+                // Count the app as attempted even when its APK set cannot be opened.
+                scanned++
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, apps.size, app.displayName, ScanRisk.NOT_SCANNED))
             }
         }
