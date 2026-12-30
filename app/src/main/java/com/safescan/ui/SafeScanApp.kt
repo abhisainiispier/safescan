@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safescan.scanner.detection.SignatureUpdateConfig
 import com.safescan.scanner.detection.SignatureUpdateState
+import com.safescan.scanner.detection.SignatureUpdateScheduler
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
 import com.safescan.core.database.repository.ScanHistoryRepository
@@ -660,6 +661,21 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         Text(if (state.lastSuccessfulAt > 0L) "Updated: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(if (configured) "Automatic updates scheduled every 24 hours" else "Signed database feed is not configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(
+                        onClick = { SignatureUpdateScheduler.updateNow(context) },
+                        enabled = configured,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("  UPDATE NOW", fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        if (configured) "Checks for a newer signed database and installs it securely."
+                        else "Manual updates will be available when the signed database feed is configured.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
