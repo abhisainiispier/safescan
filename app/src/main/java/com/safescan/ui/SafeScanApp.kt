@@ -236,21 +236,22 @@ private fun HomeScreen(
             }
         }
         item {
-            Text("Scan your device", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Protection tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Choose what you want SafeScan to check.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.Apps,
-                    title = "Quick scan",
-                    subtitle = "Launchable apps",
+                    title = "App scan",
+                    subtitle = "Check installed apps",
                     onClick = onQuickScan,
                     enabled = !scanState.running
                 )
                 ActionCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Default.FolderOpen,
-                    title = "Files & folders",
-                    subtitle = "Choose what to scan",
+                    title = "File scan",
+                    subtitle = "Check files and folders",
                     onClick = onFolderScan,
                     enabled = !scanState.running
                 )
@@ -355,7 +356,7 @@ private fun ActionCard(
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)) {
-                Text("Start", style = MaterialTheme.typography.labelLarge)
+                Text("Open", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -389,8 +390,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Scan history", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Search and review recent security checks. Older records remain stored.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Security activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Your recent scans and items that need attention.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -482,8 +483,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Keep SafeScan ready and up to date.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Protection settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Manage updates and privacy information.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
