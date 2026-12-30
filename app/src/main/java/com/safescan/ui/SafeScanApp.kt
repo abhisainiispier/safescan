@@ -152,7 +152,7 @@ fun SafeScanApp(
     ) { innerPadding ->
         when (activeTab) {
             AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit)
-            AppTab.SCAN -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit)
+            AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan)
             AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
@@ -171,6 +171,75 @@ fun SafeScanApp(
             },
             dismissButton = { TextButton(onClick = { pendingFinding = null }) { Text("Cancel") } }
         )
+    }
+}
+
+@Composable
+private fun SmartScanScreen(
+    contentPadding: PaddingValues,
+    scanState: DashboardScanState,
+    onQuickScan: () -> Unit,
+    onCancelScan: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 20.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text("Smart Scan", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(
+            if (scanState.running) "Checking your device for known threats" else "Scan installed apps visible to Android",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Box(modifier = Modifier.size(190.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { if (scanState.running) scanState.progress else if (scanState.hasScanResult) 1f else 0f },
+                modifier = Modifier.fillMaxSize(),
+                strokeWidth = 9.dp,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
+                Text(
+                    if (scanState.running) "${(scanState.progress * 100).toInt()}%" else if (scanState.hasScanResult) "Complete" else "Ready",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Text(
+            when {
+                scanState.running -> "Scanning device"
+                !scanState.hasScanResult -> "Ready to scan"
+                scanState.detections > 0 -> "Threats found"
+                scanState.errors > 0 -> "Scan needs review"
+                else -> "Scan complete"
+            },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            if (scanState.running) "${scanState.completed} of ${scanState.total} items checked" else scanState.message ?: "Start a scan to check installed apps visible to Android.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (scanState.latestItem != null && scanState.running) {
+            Text("Currently checking: ${scanState.latestItem}", style = MaterialTheme.typography.bodySmall)
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetricPill("Threats", if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
+            MetricPill("Review", if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
+        }
+        if (scanState.running) {
+            OutlinedButton(onClick = onCancelScan, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("CANCEL SCAN")
+            }
+        } else {
+            Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
+                Icon(Icons.Default.Security, contentDescription = null)
+                Text("  RUN SMART SCAN", fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
