@@ -122,6 +122,19 @@ class ScanCoordinator @Inject constructor(
                 var appHasInvalidHashVerdict = false
                 var appHasThreat = false
                 errors += report.failures.size
+                report.failures.forEach { failure ->
+                    findingDao.insert(
+                        ScanFindingEntity(
+                            scanId = scanId,
+                            itemType = "APP_APK",
+                            displayName = app.displayName,
+                            packageName = app.packageName,
+                            riskLevel = "NOT_SCANNED",
+                            reason = "Could not hash APK split ${failure.file.name}: ${failure.reason}",
+                            detectedAtEpochMillis = System.currentTimeMillis()
+                        )
+                    )
+                }
                 for (apk in report.files) {
                     when (val verdict = detectionEngine.check(apk.sha256)) {
                         is HashVerdict.KnownThreat -> {
