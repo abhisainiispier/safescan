@@ -41,7 +41,7 @@ class ScanCoordinatorCancellationTest {
     fun unreadableApkSplitIsRecordedAsIncompleteScan() = runBlocking {
         val readable = File.createTempFile("safescan-coordinator-readable", ".apk")
         readable.writeText("test apk content")
-        val missing = File(readable.parentFile, "missing-split-test.apk")
+        val missing = File.createTempFile("safescan-missing-split", ".apk").apply { delete() }
         val sessions = RecordingScanSessionDao()
         val findings = RecordingScanFindingDao()
 
