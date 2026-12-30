@@ -192,19 +192,37 @@ private fun SmartScanScreen(
             if (scanState.running) "Checking your device for known threats" else "Scan installed apps visible to Android",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Box(modifier = Modifier.size(190.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { if (scanState.running) scanState.progress else if (scanState.hasScanResult) 1f else 0f },
-                modifier = Modifier.fillMaxSize(),
-                strokeWidth = 9.dp,
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
+        Surface(
+            shape = RoundedCornerShape(30.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(modifier = Modifier.size(190.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { if (scanState.running) scanState.progress else if (scanState.hasScanResult) 1f else 0f },
+                        modifier = Modifier.fillMaxSize(),
+                        strokeWidth = 9.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
+                        Text(
+                            if (scanState.running) "${(scanState.progress * 100).toInt()}%" else if (scanState.hasScanResult) "Complete" else "Ready",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
                 Text(
-                    if (scanState.running) "${(scanState.progress * 100).toInt()}%" else if (scanState.hasScanResult) "Complete" else "Ready",
-                    style = MaterialTheme.typography.headlineSmall,
+                    if (scanState.running) "SCAN IN PROGRESS" else if (scanState.hasScanResult) "LATEST SCAN STATUS" else "DEVICE SCAN",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
             }
