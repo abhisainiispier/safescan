@@ -22,7 +22,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withContext
 
 /**
  * Executes scans over explicitly supplied inputs. It records only confirmed
@@ -58,10 +57,17 @@ class ScanCoordinator @Inject constructor(
         for ((index, document) in documents.withIndex()) {
             try {
                 val metadata = readMetadata(contentResolver, document.uri)
-                val cached = fingerprintDao.find(document.uri.toString())
-                    ?.takeIf {
-                        FileFingerprintCachePolicy.canReuse(it, metadata?.sizeBytes, metadata?.lastModifiedEpochMillis)
-                    }
+                // Fingerprints are an optimization only; fall back to hashing if lookup fails.
+                val cached = try {
+                    fingerprintDao.find(document.uri.toString())
+                        ?.takeIf {
+                            FileFingerprintCachePolicy.canReuse(it, metadata?.sizeBytes, metadata?.lastModifiedEpochMillis)
+                        }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
                 val hash = if (cached != null) {
                     com.safescan.scanner.hash.HashResult(cached.sha256, cached.sizeBytes)
                 } else {
@@ -102,17 +108,23 @@ class ScanCoordinator @Inject constructor(
                     }
                 }
                 if (risk != ScanRisk.NOT_SCANNED && metadata?.sizeBytes != null && metadata.lastModifiedEpochMillis != null) {
-                    fingerprintDao.save(
-                        FileFingerprintEntity(
-                            documentUri = document.uri.toString(),
-                            displayName = document.displayName,
-                            sizeBytes = metadata.sizeBytes,
-                            lastModifiedEpochMillis = metadata.lastModifiedEpochMillis,
-                            sha256 = hash.sha256,
-                            lastScannedAtEpochMillis = System.currentTimeMillis(),
-                            lastKnownRiskLevel = risk.name
+                    try {
+                        fingerprintDao.save(
+                            FileFingerprintEntity(
+                                documentUri = document.uri.toString(),
+                                displayName = document.displayName,
+                                sizeBytes = metadata.sizeBytes,
+                                lastModifiedEpochMillis = metadata.lastModifiedEpochMillis,
+                                sha256 = hash.sha256,
+                                lastScannedAtEpochMillis = System.currentTimeMillis(),
+                                lastKnownRiskLevel = risk.name
+                            )
                         )
-                    )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        // Cache persistence must not invalidate a completed file verdict.
+                    }
                 }
                 scanned++
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, risk))
@@ -275,6 +287,8 @@ class ScanCoordinator @Inject constructor(
                         lastModifiedEpochMillis = cursor.longOrNull(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 null
             }
