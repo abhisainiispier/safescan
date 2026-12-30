@@ -461,7 +461,9 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         val matchesFilter = when (selectedFilter) {
             "DETECTIONS" -> entry.session.detectionCount > 0
             "CANCELLED" -> entry.session.status.equals("CANCELLED", ignoreCase = true)
-            "NEEDS_REVIEW" -> !entry.session.errorMessage.isNullOrBlank() || entry.findings.any { it.riskLevel == "NOT_SCANNED" } || entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true)
+            "NEEDS_REVIEW" -> !entry.session.errorMessage.isNullOrBlank() ||
+                entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
+                entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "FAILED", "ERROR")
             else -> true
         }
         val searchText = listOf(entry.session.scanType, entry.session.status, entry.session.errorMessage.orEmpty(), entry.findings.joinToString(" ") { it.displayName + " " + it.reason }).joinToString(" ").lowercase()
@@ -564,6 +566,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             val needsAttention = entry.session.detectionCount > 0 ||
                 normalizedStatus in setOf("CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED") ||
                 !entry.session.errorMessage.isNullOrBlank()
+            val scanCompleted = normalizedStatus == "COMPLETED"
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
@@ -591,7 +594,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                 tint = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(29.dp)
                             )
-                            if (!needsAttention) {
+                            if (scanCompleted && !needsAttention) {
                                 Icon(
                                     Icons.Default.CheckCircle,
                                     contentDescription = "Completed",
