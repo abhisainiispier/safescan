@@ -205,7 +205,7 @@ private fun HomeScreen(
                             Icon(if (scanState.detections == 0) Icons.Default.Shield else Icons.Default.WarningAmber, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(if (scanState.detections > 0) "Action recommended" else if (scanState.running) "Scan in progress" else "You are in control", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(if (scanState.detections > 0) "Action recommended" else if (scanState.running) "Scan in progress" else "Ready for a security check", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(scanState.title, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
