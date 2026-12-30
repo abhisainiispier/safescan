@@ -73,6 +73,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.safescan.scanner.detection.SignatureUpdateConfig
 import com.safescan.scanner.detection.SignatureUpdateState
 import com.safescan.scanner.detection.SignatureUpdateScheduler
@@ -681,6 +683,19 @@ private fun StatusTag(value: String) {
 private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val context = LocalContext.current
     val state = remember(context) { SignatureUpdateState(context) }
+    val updateWork by remember(context) {
+        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("safescan-signature-update-now")
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeUpdate = updateWork.firstOrNull { !it.state.isFinished }
+    val latestUpdate = updateWork.firstOrNull()
+    val updateStatus = when {
+        activeUpdate?.state == WorkInfo.State.ENQUEUED -> "Update queued"
+        activeUpdate?.state == WorkInfo.State.RUNNING -> "Checking for updates…"
+        latestUpdate?.state == WorkInfo.State.SUCCEEDED -> "Update check completed"
+        latestUpdate?.state == WorkInfo.State.FAILED -> "Update check failed"
+        latestUpdate?.state == WorkInfo.State.CANCELLED -> "Update check cancelled"
+        else -> null
+    }
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
         SignatureUpdateConfig.SIGNATURE_URL.isNotBlank() &&
         SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isNotBlank()
@@ -706,6 +721,21 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         Text(if (state.lastSuccessfulAt > 0L) "Updated: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(if (configured) "Automatic updates scheduled every 24 hours" else "Signed database feed is not configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    updateStatus?.let { status ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (activeUpdate?.state == WorkInfo.State.RUNNING) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    if (latestUpdate?.state == WorkInfo.State.SUCCEEDED) Icons.Default.CheckCircle else Icons.Default.WarningAmber,
+                                    contentDescription = null,
+                                    tint = if (latestUpdate?.state == WorkInfo.State.SUCCEEDED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Text(status, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                        }
+                    }
                     Button(
                         onClick = {
                             SignatureUpdateScheduler.updateNow(context)
