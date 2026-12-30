@@ -2,18 +2,15 @@ package com.safescan.core.database
 
 import com.safescan.core.database.entity.MalwareSignatureEntity
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertDoesNotThrow
 import org.junit.Test
 
 class SignatureSourceReplacementPolicyTest {
     @Test
     fun acceptsNonEmptyUniqueSnapshotForRequestedSource() {
-        assertDoesNotThrow {
-            SignatureSourceReplacementPolicy.validate(
-                "safescan-community",
-                listOf(signature("a".repeat(64)), signature("b".repeat(64)))
-            )
-        }
+        SignatureSourceReplacementPolicy.validate(
+            "safescan-community",
+            listOf(signature("a".repeat(64)), signature("b".repeat(64)))
+        )
     }
 
     @Test
