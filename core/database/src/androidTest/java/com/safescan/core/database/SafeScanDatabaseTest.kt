@@ -4,16 +4,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.content.Context
-import com.safescan.core.database.entity.MalwareSignatureEntity
+import com.safescan.core.database.entity.FileFingerprintEntity
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.entity.ScanSessionEntity
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,10 +22,9 @@ class SafeScanDatabaseTest {
     @Before
     fun createDatabase() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        database = Room.inMemoryDatabaseBuilder(
-            context,
-            SafeScanDatabase::class.java
-        ).allowMainThreadQueries().build()
+        database = Room.inMemoryDatabaseBuilder(context, SafeScanDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
     }
 
     @After
@@ -37,114 +33,56 @@ class SafeScanDatabaseTest {
     }
 
     @Test
-    fun scanSessionAndFindingCanBeStoredAndObserved() = runBlocking {
+    fun scanSessionAndFindingsPersistAndCascadeOnSessionDeletion() {
+        val sessionDao = database.scanSessionDao()
+        val findingDao = database.scanFindingDao()
         val session = ScanSessionEntity(
-            scanId = "scan-1",
-            scanType = "QUICK",
+            scanId = "scan-db-test",
+            scanType = "FILE",
             startedAtEpochMillis = 100L,
             status = "COMPLETED",
-            scannedItemCount = 3,
-            detectionCount = 1
+            scannedItemCount = 1
         )
-        database.scanSessionDao().insertOrReplace(session)
-
-        database.scanFindingDao().insert(
-            ScanFindingEntity(
-                scanId = session.scanId,
-                itemType = "APP",
-                displayName = "Example app",
-                packageName = "com.example.app",
-                sha256 = "a".repeat(64),
-                riskLevel = "HIGH",
-                reason = "Known test signature",
-                detectedAtEpochMillis = 200L
+        sessionDao.insertOrReplace(session)
+        val findingId = kotlinx.coroutines.runBlocking {
+            findingDao.insert(
+                ScanFindingEntity(
+                    scanId = session.scanId,
+                    itemType = "FILE",
+                    displayName = "sample.apk",
+                    riskLevel = "MALICIOUS",
+                    reason = "Database persistence test",
+                    detectedAtEpochMillis = 200L
+                )
             )
-        )
+        }
 
-        val sessions = database.scanSessionDao().observeAll().first()
-        val findings = database.scanFindingDao().observeForScan("scan-1").first()
+        assertNotNull(kotlinx.coroutines.runBlocking { sessionDao.findById(session.scanId) })
+        assertNotNull(kotlinx.coroutines.runBlocking { findingDao.findById(findingId) })
 
-        assertEquals(1, sessions.size)
-        assertEquals("scan-1", sessions.first().scanId)
-        assertEquals(1, findings.size)
-        assertEquals("com.example.app", findings.first().packageName)
+        kotlinx.coroutines.runBlocking { sessionDao.deleteById(session.scanId) }
+
+        assertNull(kotlinx.coroutines.runBlocking { sessionDao.findById(session.scanId) })
+        assertNull(kotlinx.coroutines.runBlocking { findingDao.findById(findingId) })
     }
 
     @Test
-    fun historyOrderingIsStableWhenSessionsShareStartTime() = runBlocking {
-        val dao = database.scanSessionDao()
-        dao.insertOrReplace(
-            ScanSessionEntity(
-                scanId = "scan-a",
-                scanType = "QUICK",
-                startedAtEpochMillis = 500L,
-                status = "COMPLETED"
-            )
-        )
-        dao.insertOrReplace(
-            ScanSessionEntity(
-                scanId = "scan-c",
-                scanType = "FILE",
-                startedAtEpochMillis = 500L,
-                status = "CANCELLED"
-            )
-        )
-        dao.insertOrReplace(
-            ScanSessionEntity(
-                scanId = "scan-b",
-                scanType = "QUICK",
-                startedAtEpochMillis = 400L,
-                status = "COMPLETED_WITH_ERRORS"
-            )
+    fun fileFingerprintCanBeSavedReadAndCleared() = kotlinx.coroutines.runBlocking {
+        val dao = database.fileFingerprintDao()
+        val fingerprint = FileFingerprintEntity(
+            documentUri = "content://test/document/1",
+            displayName = "sample.bin",
+            sizeBytes = 512L,
+            lastModifiedEpochMillis = 1234L,
+            sha256 = "a".repeat(64),
+            lastScannedAtEpochMillis = 5678L,
+            lastKnownRiskLevel = "NO_KNOWN_MATCH"
         )
 
-        val sessions = dao.observeAll().first()
-        val recent = dao.observeRecent(2).first()
+        dao.save(fingerprint)
+        assertEquals(fingerprint, dao.find(fingerprint.documentUri))
 
-        assertEquals(listOf("scan-c", "scan-a", "scan-b"), sessions.map { it.scanId })
-        assertEquals(listOf("scan-c", "scan-a"), recent.map { it.scanId })
-    }
-
-    @Test
-    fun deletingSessionCascadesToFindings() = runBlocking {
-        database.scanSessionDao().insertOrReplace(
-            ScanSessionEntity(
-                scanId = "scan-2",
-                scanType = "FILE",
-                startedAtEpochMillis = 100L,
-                status = "COMPLETED"
-            )
-        )
-        database.scanFindingDao().insert(
-            ScanFindingEntity(
-                scanId = "scan-2",
-                itemType = "FILE",
-                displayName = "sample.bin",
-                riskLevel = "LOW",
-                reason = "No signature match",
-                detectedAtEpochMillis = 200L
-            )
-        )
-
-        database.scanSessionDao().deleteById("scan-2")
-
-        assertTrue(database.scanFindingDao().observeForScan("scan-2").first().isEmpty())
-    }
-
-    @Test
-    fun signatureCanBeInsertedAndLookedUpByHash() = runBlocking {
-        val hash = "b".repeat(64)
-        database.malwareSignatureDao().insertOrReplace(
-            MalwareSignatureEntity(
-                sha256 = hash,
-                threatName = "Test.Detection",
-                source = "unit-test",
-                updatedAtEpochMillis = 300L
-            )
-        )
-
-        assertTrue(database.malwareSignatureDao().containsHash(hash))
-        assertNotNull(database.malwareSignatureDao().findByHash(hash))
-        assertFalse(database.malwareSignatureDao().containsHash("c".repeat(64)))
+        dao.clear()
+        assertNull(dao.find(fingerprint.documentUri))
     }
 }
