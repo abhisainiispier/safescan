@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                         onFolderScan = { folderPicker.launch(null) },
                         onIndividualFileScan = { filePicker.launch(arrayOf("*/*")) },
                         onPermissionAudit = ::startPermissionAudit,
+                        onCancelPermissionAudit = ::cancelPermissionAudit,
                         onFindingAction = ::performFindingAction
                     )
                 }
@@ -256,6 +257,10 @@ class MainActivity : ComponentActivity() {
         permissionAuditJob = null
     }
 
+    private fun cancelPermissionAudit() {
+        permissionAuditJob?.cancel()
+    }
+
     private fun startPermissionAudit() {
         if (mutableScanState.value.running) {
             mutableScanState.value = mutableScanState.value.copy(
@@ -265,11 +270,23 @@ class MainActivity : ComponentActivity() {
         }
         if (permissionAuditJob?.isActive == true) return
         permissionAuditJob = lifecycleScope.launch {
+            mutableScanState.value = mutableScanState.value.copy(
+                auditRunning = true,
+                auditCompleted = 0,
+                auditTotal = 0,
+                message = "Preparing permission audit."
+            )
             try {
+                mutableAudits.value = emptyList()
                 mutableAudits.value = withContext(Dispatchers.IO) {
+                    val apps = installedAppSource.getInstalledApps()
+                    mutableScanState.value = mutableScanState.value.copy(
+                        auditTotal = apps.size,
+                        message = if (apps.isEmpty()) "No visible apps were available for permission review." else "Reviewing app permissions."
+                    )
                     val coroutineContext = currentCoroutineContext()
                     buildList {
-                        for (app in installedAppSource.getInstalledApps()) {
+                        for ((index, app) in apps.withIndex()) {
                             coroutineContext.ensureActive()
                             try {
                                 add(permissionAuditEngine.audit(app.packageName, app.displayName))
@@ -277,14 +294,25 @@ class MainActivity : ComponentActivity() {
                                 throw cancelled
                             } catch (_: Exception) {
                                 // One package disappearing or rejecting inspection must not abort the full audit.
+                            } finally {
+                                mutableScanState.value = mutableScanState.value.copy(auditCompleted = index + 1)
                             }
                         }
                     }
                 }
+                mutableScanState.value = mutableScanState.value.copy(
+                    auditRunning = false,
+                    message = "Permission audit completed. Reviewed ${mutableScanState.value.auditCompleted} of ${mutableScanState.value.auditTotal} visible apps."
+                )
             } catch (cancelled: CancellationException) {
+                mutableScanState.value = mutableScanState.value.copy(
+                    auditRunning = false,
+                    message = "Permission audit cancelled. Completed results were not retained."
+                )
                 throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = mutableScanState.value.copy(
+                    auditRunning = false,
                     message = "Permission audit failed: ${error.message ?: "unknown error"}"
                 )
             } finally {
