@@ -57,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
@@ -239,7 +240,7 @@ private fun SmartScanScreen(
                             modifier = Modifier.size(42.dp)
                         )
                         Text(
-                            if (scanState.running) "${(scanState.progress * 100).toInt()}%" else if (scanState.hasScanResult) "Complete" else "Ready",
+                            if (scanState.running) "${(animatedProgress * 100).toInt()}%" else if (scanState.hasScanResult) "Complete" else "Ready",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -302,6 +303,11 @@ private fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
+    val dashboardProgress by animateFloatAsState(
+        targetValue = scanState.progress,
+        animationSpec = tween(durationMillis = 420),
+        label = "dashboard-scan-progress"
+    )
     LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -311,7 +317,7 @@ private fun HomeScreen(
         }
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().animateContentSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                             Icon(if (scanState.detections > 0) Icons.Default.WarningAmber else Icons.Default.Shield, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(26.dp))
@@ -327,7 +333,7 @@ private fun HomeScreen(
                         }
                     }
                     if (scanState.running) {
-                        LinearProgressIndicator(progress = { scanState.progress }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { dashboardProgress }, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${scanState.completed}/${scanState.total} checked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = onCancelScan) { Text("Cancel") }
