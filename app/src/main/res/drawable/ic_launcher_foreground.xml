@@ -1,9 +1,29 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#16C96B" android:pathData="M54,10 L87,22 L84,57 Q79,80 54,96 Q29,80 24,57 L21,22 Z"/>
-    <path android:fillColor="#073A2B" android:pathData="M54,17 L80,27 L77,56 Q73,74 54,87 Q35,74 31,56 L28,27 Z"/>
-    <path android:fillColor="#A8FFCF" android:pathData="M54,23 L75,31 L72,55 Q68,70 54,80 Q40,70 36,55 L33,31 Z"/>
-    <path android:fillColor="#0B4A32" android:pathData="M54,28 L70,34 L68,54 Q65,66 54,74 Q43,66 40,54 L38,34 Z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M45,43 L42,38 L45,37 L49,42 Q54,40 59,42 L63,37 L66,38 L63,44 Q68,49 67,57 L41,57 Q40,49 45,43 Z"/>
-    <path android:fillColor="#073A2B" android:pathData="M47,49a2,2 0,1 0,0.1 0z M60,49a2,2 0,1 0,0.1 0z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M46,62 L52,68 L65,55 L69,59 L52,76 L42,66 Z"/>
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Main luminous shield, kept inside the adaptive-icon safe zone. -->
+    <path android:fillColor="#10D878"
+        android:pathData="M54,10 C65,17 77,20 88,23 L86,54 C84,75 71,89 54,99 C37,89 24,75 22,54 L20,23 C31,20 43,17 54,10 Z"/>
+    <path android:fillColor="#A8FF63"
+        android:pathData="M54,16 C65,22 75,25 82,27 L80,53 C78,70 68,82 54,91 C40,82 30,70 28,53 L26,27 C33,25 43,22 54,16 Z"/>
+    <path android:fillColor="#034B35"
+        android:pathData="M54,23 C64,29 72,31 76,33 L74,52 C72,65 64,76 54,83 C44,76 36,65 34,52 L32,33 C36,31 44,29 54,23 Z"/>
+    <!-- Android head and antennae. -->
+    <path android:strokeColor="#F4FFF9" android:strokeWidth="3.4"
+        android:strokeLineCap="round" android:pathData="M43,36 L38,29 M65,36 L70,29"/>
+    <path android:fillColor="#F4FFF9"
+        android:pathData="M36,51 C36,41 44,35 54,35 C64,35 72,41 72,51 L72,57 L36,57 Z"/>
+    <path android:fillColor="#034B35"
+        android:pathData="M44,46a2.3,2.3 0,1 0,4.6 0a2.3,2.3 0,1 0,-4.6 0 M59.4,46a2.3,2.3 0,1 0,4.6 0a2.3,2.3 0,1 0,-4.6 0"/>
+    <!-- Check mark. -->
+    <path android:strokeColor="#F4FFF9" android:strokeWidth="5.4"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M41,66 L51,76 L69,58"/>
+    <!-- Sweeping orbit ribbon, drawn within the safe area to avoid launcher-mask clipping. -->
+    <path android:strokeColor="#00ECA2" android:strokeWidth="4.2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M18,69 C27,83 48,85 72,75 C86,69 92,60 88,53"/>
+    <path android:strokeColor="#B7FF72" android:strokeWidth="2.1"
+        android:strokeLineCap="round" android:pathData="M18,69 C27,83 48,85 72,75 C86,69 92,60 88,53"/>
 </vector>
