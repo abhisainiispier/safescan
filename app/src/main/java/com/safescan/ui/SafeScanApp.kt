@@ -365,7 +365,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, contentPadding: Paddi
     ) {
         item {
             Text("Scan history", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Search and review previous security checks", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Search and review recent security checks. Older records remain stored.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
