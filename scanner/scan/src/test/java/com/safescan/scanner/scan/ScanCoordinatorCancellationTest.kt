@@ -63,6 +63,38 @@ class ScanCoordinatorCancellationTest {
     }
 
     @Test
+    fun knownThreatTakesPrecedenceWhenAnotherApkSplitIsUnreadable() = runBlocking {
+        val readable = File.createTempFile("safescan-mixed-readable", ".apk")
+        readable.writeText("known malicious split")
+        val missing = File.createTempFile("safescan-mixed-missing", ".apk").apply { delete() }
+        val sessions = RecordingScanSessionDao()
+        val findings = RecordingScanFindingDao()
+        val lookup = object : SignatureLookup {
+            override suspend fun find(sha256: String) =
+                ThreatMatch(sha256, "Test.Split.Malware", "test-feed", "HIGH")
+        }
+
+        try {
+            val progress = coordinator(sessions, findings, lookup).quickScan(
+                listOf(InstalledApk("com.example.mixed", "Mixed app", listOf(readable.absolutePath, missing.absolutePath)))
+            ).toList()
+
+            val item = progress.filterIsInstance<ScanProgress.ItemCompleted>().single()
+            val finished = progress.last() as ScanProgress.Finished
+            assertEquals(ScanRisk.MALICIOUS, item.risk)
+            assertEquals(1, finished.detections)
+            assertEquals(1, finished.errors)
+            assertEquals("COMPLETED_WITH_ERRORS", sessions.savedSession?.status)
+            assertEquals(1, sessions.savedSession?.scannedItemCount)
+            assertEquals(1, sessions.savedSession?.detectionCount)
+            assertTrue(findings.savedFindings.any { it.riskLevel == "MALICIOUS" })
+            assertTrue(findings.savedFindings.any { it.riskLevel == "NOT_SCANNED" })
+        } finally {
+            readable.delete()
+        }
+    }
+
+    @Test
     fun knownSignatureMatchIsRecordedAsMalicious() = runBlocking {
         val apk = File.createTempFile("safescan-known-threat", ".apk")
         apk.writeText("known malicious sample")
