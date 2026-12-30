@@ -63,6 +63,26 @@ class ScanCoordinatorCancellationTest {
     }
 
     @Test
+    fun appWithoutApkPathsIsRecordedAsNotScanned() = runBlocking {
+        val sessions = RecordingScanSessionDao()
+        val findings = RecordingScanFindingDao()
+
+        val progress = coordinator(sessions, findings).quickScan(
+            listOf(InstalledApk("com.example.noapk", "Unavailable app", emptyList()))
+        ).toList()
+
+        val item = progress.filterIsInstance<ScanProgress.ItemCompleted>().single()
+        val finished = progress.last() as ScanProgress.Finished
+        assertEquals(ScanRisk.NOT_SCANNED, item.risk)
+        assertEquals(1, finished.errors)
+        assertEquals(0, finished.detections)
+        assertEquals("COMPLETED_WITH_ERRORS", sessions.savedSession?.status)
+        assertEquals(1, sessions.savedSession?.scannedItemCount)
+        assertEquals(0, sessions.savedSession?.detectionCount)
+        assertEquals("NOT_SCANNED", findings.savedFindings.single().riskLevel)
+    }
+
+    @Test
     fun knownThreatTakesPrecedenceWhenAnotherApkSplitIsUnreadable() = runBlocking {
         val readable = File.createTempFile("safescan-mixed-readable", ".apk")
         readable.writeText("known malicious split")
