@@ -440,20 +440,32 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                     }
                     Text(formatTimestamp(entry.session.startedAtEpochMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Duration: ${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Status: ${entry.session.status}")
-                    Text("${entry.session.scannedItemCount} items scanned  •  ${entry.session.detectionCount} detections")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        StatusTag(entry.session.status)
+                        Text("${entry.session.scannedItemCount} checked • ${entry.session.detectionCount} threats", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     entry.findings.forEach { finding ->
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${finding.displayName} — ${finding.riskLevel}: ${finding.reason}", style = MaterialTheme.typography.bodySmall)
-                            if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
-                                OutlinedButton(onClick = { onFindingAction(finding) }) {
-                                    Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(finding.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                    StatusTag(finding.riskLevel)
                                 }
-                            } else if (finding.actionTaken != null) {
-                                Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall)
+                                Text(finding.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
+                                    OutlinedButton(onClick = { onFindingAction(finding) }) {
+                                        Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
+                                    }
+                                } else if (finding.actionTaken != null) {
+                                    Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -467,6 +479,23 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StatusTag(value: String) {
+    val normalized = value.uppercase()
+    val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR")
+    val container = if (attention) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (attention) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    Surface(shape = RoundedCornerShape(50), color = container) {
+        Text(
+            normalized.replace('_', ' '),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            color = content,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
