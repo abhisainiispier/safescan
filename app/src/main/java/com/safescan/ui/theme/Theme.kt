@@ -26,20 +26,20 @@ private val SafeScanLightColors = lightColorScheme(
 )
 
 private val SafeScanDarkColors = darkColorScheme(
-    primary = Color(0xFF9DB5FF),
-    onPrimary = Color(0xFF09245F),
-    primaryContainer = Color(0xFF183878),
-    onPrimaryContainer = Color(0xFFE2E9FF),
-    secondary = Color(0xFF79D7DE),
-    onSecondary = Color(0xFF00363D),
-    secondaryContainer = Color(0xFF07515A),
-    onSecondaryContainer = Color(0xFFB9F1F3),
+    primary = Color(0xFF35E27B),
+    onPrimary = Color(0xFF062817),
+    primaryContainer = Color(0xFF123B2B),
+    onPrimaryContainer = Color(0xFFE0FFEB),
+    secondary = Color(0xFF39BDF4),
+    onSecondary = Color(0xFF00283A),
+    secondaryContainer = Color(0xFF123B50),
+    onSecondaryContainer = Color(0xFFD7F2FF),
     tertiary = Color(0xFFD0BCFF),
-    background = Color(0xFF0D1422),
-    surface = Color(0xFF151E2E),
-    surfaceVariant = Color(0xFF273247),
-    surfaceContainer = Color(0xFF1B2638),
-    surfaceContainerLow = Color(0xFF121C2B),
+    background = Color(0xFF0B1219),
+    surface = Color(0xFF111B24),
+    surfaceVariant = Color(0xFF26343E),
+    surfaceContainer = Color(0xFF18242E),
+    surfaceContainerLow = Color(0xFF101A22),
     error = Color(0xFFFFB4AB),
     outline = Color(0xFF8793A8)
 )
