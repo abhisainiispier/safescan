@@ -189,7 +189,7 @@ private fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Your device, protected.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Check your device’s security.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Security at a glance", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
