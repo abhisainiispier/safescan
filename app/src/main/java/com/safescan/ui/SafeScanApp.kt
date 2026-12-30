@@ -136,6 +136,7 @@ fun SafeScanApp(
                 AppTab.entries.forEach { tab ->
                     val icon = when (tab) {
                         AppTab.HOME -> Icons.Default.Home
+                        AppTab.SCAN -> Icons.Default.Security
                         AppTab.HISTORY -> Icons.Default.History
                         AppTab.SETTINGS -> Icons.Default.Settings
                     }
@@ -151,6 +152,7 @@ fun SafeScanApp(
     ) { innerPadding ->
         when (activeTab) {
             AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit)
+            AppTab.SCAN -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit)
             AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
