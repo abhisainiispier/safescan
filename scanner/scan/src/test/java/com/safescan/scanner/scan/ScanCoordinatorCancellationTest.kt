@@ -7,6 +7,7 @@ import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.entity.ScanSessionEntity
 import com.safescan.scanner.detection.MalwareDetectionEngine
 import com.safescan.scanner.detection.SignatureLookup
+import com.safescan.scanner.detection.ThreatMatch
 import com.safescan.scanner.hash.ApkHashing
 import com.safescan.scanner.hash.Sha256Hasher
 import java.io.File
@@ -62,6 +63,57 @@ class ScanCoordinatorCancellationTest {
     }
 
     @Test
+    fun knownSignatureMatchIsRecordedAsMalicious() = runBlocking {
+        val apk = File.createTempFile("safescan-known-threat", ".apk")
+        apk.writeText("known malicious sample")
+        val sessions = RecordingScanSessionDao()
+        val findings = RecordingScanFindingDao()
+        val lookup = object : SignatureLookup {
+            override suspend fun find(sha256: String) =
+                ThreatMatch(sha256, "Test.Malware", "test-feed", "HIGH")
+        }
+
+        try {
+            val progress = coordinator(sessions, findings, lookup).quickScan(
+                listOf(InstalledApk("com.example.malware", "Test app", listOf(apk.absolutePath)))
+            ).toList()
+
+            val item = progress.filterIsInstance<ScanProgress.ItemCompleted>().single()
+            assertEquals(ScanRisk.MALICIOUS, item.risk)
+            assertEquals(1, (progress.last() as ScanProgress.Finished).detections)
+            assertEquals("COMPLETED", sessions.savedSession?.status)
+            assertEquals(1, sessions.savedSession?.detectionCount)
+            assertEquals("MALICIOUS", findings.savedFindings.single().riskLevel)
+            assertEquals("Test.Malware", findings.savedFindings.single().reason.substringAfter("signature: "))
+        } finally {
+            apk.delete()
+        }
+    }
+
+    @Test
+    fun unmatchedHashIsNotRecordedAsConfirmedSafeOrThreat() = runBlocking {
+        val apk = File.createTempFile("safescan-unknown", ".apk")
+        apk.writeText("unclassified sample")
+        val sessions = RecordingScanSessionDao()
+        val findings = RecordingScanFindingDao()
+
+        try {
+            val progress = coordinator(sessions, findings).quickScan(
+                listOf(InstalledApk("com.example.unknown", "Unknown app", listOf(apk.absolutePath)))
+            ).toList()
+
+            val item = progress.filterIsInstance<ScanProgress.ItemCompleted>().single()
+            assertEquals(ScanRisk.NO_KNOWN_MATCH, item.risk)
+            assertEquals(0, (progress.last() as ScanProgress.Finished).detections)
+            assertEquals("COMPLETED", sessions.savedSession?.status)
+            assertEquals(0, sessions.savedSession?.detectionCount)
+            assertTrue(findings.savedFindings.isEmpty())
+        } finally {
+            apk.delete()
+        }
+    }
+
+    @Test
     fun unexpectedFinalizationFailurePersistsFailedStateAndRethrows() = runBlocking {
         val sessions = RecordingScanSessionDao(failFirstRead = true)
         val findings = RecordingScanFindingDao()
@@ -82,15 +134,16 @@ class ScanCoordinatorCancellationTest {
 
     private fun coordinator(
         sessions: RecordingScanSessionDao,
-        findings: RecordingScanFindingDao
+        findings: RecordingScanFindingDao,
+        lookup: SignatureLookup = object : SignatureLookup {
+            override suspend fun find(sha256: String) = null
+        }
     ) = ScanCoordinator(
         sessionDao = sessions,
         findingDao = findings,
         apkHashing = ApkHashing(Sha256Hasher()),
         hasher = Sha256Hasher(),
-        detectionEngine = MalwareDetectionEngine(object : SignatureLookup {
-            override suspend fun find(sha256: String) = null
-        })
+        detectionEngine = MalwareDetectionEngine(lookup)
     )
 
     private class RecordingScanSessionDao(
