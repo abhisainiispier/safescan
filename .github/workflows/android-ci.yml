@@ -50,10 +50,39 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace
 
+      - name: Assemble minified release APK
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Enforce release APK size target
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          if [[ -z "$apk" ]]; then
+            echo "Release APK was not produced."
+            exit 1
+          fi
+          size_bytes="$(stat -c%s "$apk")"
+          max_bytes=$((15 * 1024 * 1024))
+          echo "Release APK: $apk"
+          echo "Release APK size: $size_bytes bytes"
+          if (( size_bytes > max_bytes )); then
+            echo "Release APK exceeds the 15 MiB target."
+            exit 1
+          fi
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: safescan-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: safescan-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
