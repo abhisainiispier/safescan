@@ -154,12 +154,8 @@ jobs:
           emulator-boot-timeout: 600
           script: |
             set -eu
-            if [ "$RUN_DATABASE_TESTS" = "true" ]; then
-              ./gradlew :core:database:connectedDebugAndroidTest --stacktrace
-            fi
-            if [ "$RUN_FILE_SCAN_TESTS" = "true" ]; then
-              ./gradlew :scanner:scan:connectedDebugAndroidTest --stacktrace
-            fi
+            if [ "$RUN_DATABASE_TESTS" = "true" ]; then ./gradlew :core:database:connectedDebugAndroidTest --stacktrace; fi
+            if [ "$RUN_FILE_SCAN_TESTS" = "true" ]; then ./gradlew :scanner:scan:connectedDebugAndroidTest --stacktrace; fi
 
       - name: Assemble debug APK
         if: steps.changes.outputs.android == 'true'
