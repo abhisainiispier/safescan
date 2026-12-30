@@ -134,6 +134,9 @@ class ScanCoordinator @Inject constructor(
                         detectedAtEpochMillis = System.currentTimeMillis()
                     )
                 )
+                // Failed documents are still attempted items and must be reflected in
+                // the persisted session's scannedItemCount, matching Quick Scan semantics.
+                scanned++
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, ScanRisk.NOT_SCANNED))
             }
         }
