@@ -81,6 +81,7 @@ data class DashboardScanState(
     val total: Int = 0,
     val detections: Int = 0,
     val errors: Int = 0,
+    val hasScanResult: Boolean = false,
     val latestItem: String? = null,
     val message: String? = null,
     val auditRunning: Boolean = false,
@@ -205,7 +206,16 @@ private fun HomeScreen(
                             Icon(if (scanState.detections == 0) Icons.Default.Shield else Icons.Default.WarningAmber, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(if (scanState.detections > 0) "Action recommended" else if (scanState.running) "Scan in progress" else "Ready for a security check", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(
+                                when {
+                                    scanState.running -> "Scan in progress"
+                                    !scanState.hasScanResult -> "No scan completed yet"
+                                    scanState.detections > 0 || scanState.errors > 0 -> "Review recommended"
+                                    else -> "Scan complete"
+                                },
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
                             Text(scanState.title, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -223,8 +233,8 @@ private fun HomeScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricPill("Threats", scanState.detections.toString(), Icons.Default.WarningAmber)
-                        MetricPill("Review", scanState.errors.toString(), Icons.Default.ManageSearch)
+                        MetricPill("Threats", if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
+                        MetricPill("Review", if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
                     }
                     if (!scanState.running) {
                         Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth()) {
