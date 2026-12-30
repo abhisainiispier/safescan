@@ -522,19 +522,18 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         Icon(Icons.Default.SystemSecurityUpdate, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp), contentDescription = null)
                         Text("Virus definitions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
-                    Text(if (configured) "A trusted signed feed is configured." else "Signature updates are not configured yet.")
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Feed configuration", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                        StatusTag(if (configured) "CONFIGURED" else "NOT CONFIGURED")
+                    }
                     Text("Database version: ${state.lastVersion}")
                     Text(if (state.lastSuccessfulAt > 0L) "Last updated: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update recorded.")
-                    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
-                        Text("  Update signatures")
-                    }
                     Text(
-                        if (configured) "Manual updates will be available once the update service is connected." else "Manual and automatic updates will be enabled after a trusted, signed malware feed is configured.",
+                        if (configured) "The signed feed settings are present. Update execution is not available from this screen yet." else "Signature updates are unavailable until a trusted feed URL, detached signature URL, and verification public key are configured.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text("Automatic update schedule: every 24 hours when configured and network is available.", style = MaterialTheme.typography.bodySmall)
+                    Text("Automatic updates are scheduled every 24 hours only when the signed feed is configured and network access is available.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
