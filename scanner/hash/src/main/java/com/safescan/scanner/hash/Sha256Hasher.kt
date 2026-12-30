@@ -60,8 +60,17 @@ class Sha256Hasher(
             )
         }
 
-    private fun ByteArray.toHexString(): String =
-        joinToString(separator = "") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    /** Converts the fixed-size digest directly, avoiding per-byte formatter allocations. */
+    private fun ByteArray.toHexString(): String {
+        val alphabet = "0123456789abcdef"
+        val chars = CharArray(size * 2)
+        for (index in indices) {
+            val value = this[index].toInt() and 0xff
+            chars[index * 2] = alphabet[value ushr 4]
+            chars[index * 2 + 1] = alphabet[value and 0x0f]
+        }
+        return String(chars)
+    }
 
     companion object {
         const val DEFAULT_BUFFER_SIZE = 64 * 1024
