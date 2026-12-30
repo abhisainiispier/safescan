@@ -117,8 +117,13 @@ fun SafeScanApp(
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("SafeScan", fontWeight = FontWeight.Bold)
+                        Box(modifier = Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(23.dp))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("SafeScan", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                            Text("DEVICE SECURITY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             )
@@ -184,8 +189,8 @@ private fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Security overview", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Your privacy-first device protection", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Your device, protected.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Security at a glance", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
