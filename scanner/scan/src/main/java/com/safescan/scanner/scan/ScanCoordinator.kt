@@ -58,16 +58,12 @@ class ScanCoordinator @Inject constructor(
             try {
                 val metadata = readMetadata(contentResolver, document.uri)
                 // Fingerprints are an optimization only; fall back to hashing if lookup fails.
-                val cached = try {
-                    fingerprintDao.find(document.uri.toString())
-                        ?.takeIf {
-                            FileFingerprintCachePolicy.canReuse(it, metadata?.sizeBytes, metadata?.lastModifiedEpochMillis)
-                        }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                }
+                val cached = FileFingerprintCachePolicy.findReusable(
+                    fingerprintDao,
+                    document.uri.toString(),
+                    metadata?.sizeBytes,
+                    metadata?.lastModifiedEpochMillis
+                )
                 val hash = if (cached != null) {
                     com.safescan.scanner.hash.HashResult(cached.sha256, cached.sizeBytes)
                 } else {
@@ -108,23 +104,18 @@ class ScanCoordinator @Inject constructor(
                     }
                 }
                 if (risk != ScanRisk.NOT_SCANNED && metadata?.sizeBytes != null && metadata.lastModifiedEpochMillis != null) {
-                    try {
-                        fingerprintDao.save(
-                            FileFingerprintEntity(
-                                documentUri = document.uri.toString(),
-                                displayName = document.displayName,
-                                sizeBytes = metadata.sizeBytes,
-                                lastModifiedEpochMillis = metadata.lastModifiedEpochMillis,
-                                sha256 = hash.sha256,
-                                lastScannedAtEpochMillis = System.currentTimeMillis(),
-                                lastKnownRiskLevel = risk.name
-                            )
+                    FileFingerprintCachePolicy.saveBestEffort(
+                        fingerprintDao,
+                        FileFingerprintEntity(
+                            documentUri = document.uri.toString(),
+                            displayName = document.displayName,
+                            sizeBytes = metadata.sizeBytes,
+                            lastModifiedEpochMillis = metadata.lastModifiedEpochMillis,
+                            sha256 = hash.sha256,
+                            lastScannedAtEpochMillis = System.currentTimeMillis(),
+                            lastKnownRiskLevel = risk.name
                         )
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        // Cache persistence must not invalidate a completed file verdict.
-                    }
+                    )
                 }
                 scanned++
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, risk))
