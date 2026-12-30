@@ -48,4 +48,21 @@ class ApkHashingTest {
             readable.delete()
         }
     }
+
+    @Test
+    fun reportsIncompleteWhenEveryApkIsUnreadable() = runBlocking {
+        val missingBase = File.createTempFile("safescan-missing-base", ".apk")
+        missingBase.delete()
+        val missingSplit = File(missingBase.parentFile, "missing-split-${System.nanoTime()}.apk")
+
+        val report = ApkHashing(Sha256Hasher()).hashApkSet(
+            packageName = "com.example.unreadable",
+            apkPaths = listOf(missingBase.absolutePath, missingSplit.absolutePath)
+        )
+
+        assertEquals("com.example.unreadable", report.packageName)
+        assertTrue(report.files.isEmpty())
+        assertEquals(2, report.failures.size)
+        assertFalse(report.allFilesHashed)
+    }
 }
