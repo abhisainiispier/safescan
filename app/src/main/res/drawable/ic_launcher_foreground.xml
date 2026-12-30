@@ -2,27 +2,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Metallic outer frame -->
-    <path android:fillColor="#34434B"
-        android:pathData="M54,8 C66,16 79,19 91,22 L88,56 C86,77 72,93 54,102 C36,93 22,77 20,56 L17,22 C29,19 42,16 54,8 Z"/>
-    <path android:fillColor="#B9C7CB"
-        android:pathData="M54,13 C65,20 77,23 85,25 L83,55 C81,73 69,86 54,95 C39,86 27,73 25,55 L23,25 C31,23 43,20 54,13 Z"/>
-    <path android:fillColor="#53656B"
-        android:pathData="M54,18 C65,25 75,27 80,29 L78,54 C76,69 66,81 54,88 C42,81 32,69 30,54 L28,29 C33,27 43,25 54,18 Z"/>
-    <!-- Emerald shield core -->
-    <path android:fillColor="#00E889"
-        android:pathData="M54,21 C64,27 73,30 77,31 L75,53 C73,67 64,78 54,85 C44,78 35,67 33,53 L31,31 C35,30 44,27 54,21 Z"/>
-    <path android:fillColor="#006B49"
-        android:pathData="M54,27 C63,32 70,34 72,35 L70,52 C68,64 61,73 54,79 C47,73 40,64 38,52 L36,35 C38,34 45,32 54,27 Z"/>
-    <!-- Green edge highlights -->
-    <path android:strokeColor="#6CFFB8" android:strokeWidth="1.8" android:strokeLineCap="round"
-        android:pathData="M31,34 L33,54 C35,68 44,79 54,85 C64,79 73,68 75,54 L77,34"/>
-    <!-- Android robot, simplified for small launcher sizes -->
-    <path android:strokeColor="#F3FFF9" android:strokeWidth="2.8" android:strokeLineCap="round"
-        android:pathData="M43,42 L38,35 M65,42 L70,35"/>
-    <path android:fillColor="#F3FFF9"
-        android:pathData="M37,51 C37,41 44,36 54,36 C64,36 71,41 71,51 L71,55 L37,55 Z"/>
-    <path android:fillColor="#00563C"
-        android:pathData="M44,46a2,2 0,1 0,4 0a2,2 0,1 0,-4 0 M60,46a2,2 0,1 0,4 0a2,2 0,1 0,-4 0"/>
-    <path android:fillColor="#F3FFF9" android:pathData="M38,58h32v18c0,3 -2,5 -5,5h-22c-3,0 -5,-2 -5,-5z M31,60h5v16h-5z M72,60h5v16h-5z M44,79h6v8h-6z M58,79h6v8h-6z"/>
+    <!-- Artwork is intentionally held inside the adaptive icon safe zone. -->
+    <path android:fillColor="#E9FFF7" android:pathData="M54,20 C64,26 74,29 81,31 L79,54 C77,70 67,82 54,89 C41,82 31,70 29,54 L27,31 C34,29 44,26 54,20 Z"/>
+    <path android:fillColor="#00E58B" android:pathData="M54,24 C63,29 72,32 77,34 L75,54 C73,68 64,78 54,84 C44,78 35,68 33,54 L31,34 C36,32 45,29 54,24 Z"/>
+    <path android:fillColor="#063B32" android:pathData="M54,31 C62,36 68,38 71,39 L69,54 C67,65 61,72 54,77 C47,72 41,65 39,54 L37,39 C40,38 46,36 54,31 Z"/>
+    <!-- Bright, clean Android mark -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.7" android:strokeLineCap="round" android:pathData="M45,43 L41,38 M63,43 L67,38"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M40,52 C40,44 46,40 54,40 C62,40 68,44 68,52 L68,56 L40,56 Z"/>
+    <path android:fillColor="#064334" android:pathData="M46,48a1.8,1.8 0,1 0,3.6 0a1.8,1.8 0,1 0,-3.6 0 M58.4,48a1.8,1.8 0,1 0,3.6 0a1.8,1.8 0,1 0,-3.6 0"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M41,59h26v13c0,3 -2,5 -5,5h-16c-3,0 -5,-2 -5,-5z M35,60h4v13h-4z M69,60h4v13h-4z M46,75h5v7h-5z M57,75h5v7h-5z"/>
+    <!-- Small emerald check accent -->
+    <path android:strokeColor="#79FFD0" android:strokeWidth="3.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M47,64 L52,69 L62,59"/>
 </vector>
