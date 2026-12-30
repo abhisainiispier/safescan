@@ -14,17 +14,23 @@ data class SignedFeedMetadata(
 ) {
     companion object {
         fun parse(feedText: String): SignedFeedMetadata {
-            val values = feedText.lineSequence()
+            val values = mutableMapOf<String, String>()
+            feedText.lineSequence()
                 .map { it.trim() }
                 .filter { it.startsWith("# safescan-") }
-                .associate { line ->
+                .forEach { line ->
                     val separator = line.indexOf('=')
                     require(separator > 0) { "Malformed signed feed metadata." }
-                    line.substring(2, separator).trim() to line.substring(separator + 1).trim()
+                    val name = line.substring(2, separator).trim()
+                    val value = line.substring(separator + 1).trim()
+                    require(name in REQUIRED_FIELDS) { "Unknown signed feed metadata: $name" }
+                    require(values.put(name, value) == null) { "Duplicate signed feed metadata: $name" }
                 }
+
             fun required(name: String): Long =
                 values[name]?.toLongOrNull()?.takeIf { it > 0L }
                     ?: throw IllegalArgumentException("Missing or invalid $name metadata.")
+
             val metadata = SignedFeedMetadata(
                 version = required("safescan-feed-version"),
                 generatedAtEpochMillis = required("safescan-generated-at"),
@@ -35,5 +41,11 @@ data class SignedFeedMetadata(
             }
             return metadata
         }
+
+        private val REQUIRED_FIELDS = setOf(
+            "safescan-feed-version",
+            "safescan-generated-at",
+            "safescan-expires-at"
+        )
     }
 }
