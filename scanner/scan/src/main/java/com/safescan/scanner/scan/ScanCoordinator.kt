@@ -110,6 +110,9 @@ class ScanCoordinator @Inject constructor(
         } catch (cancelled: CancellationException) {
             markCancelled(scanId, scanned)
             throw cancelled
+        } catch (error: Exception) {
+            markFailed(scanId, scanned, error)
+            throw error
         }
     }
 
@@ -217,8 +220,32 @@ class ScanCoordinator @Inject constructor(
         } catch (cancelled: CancellationException) {
             markCancelled(scanId, scanned)
             throw cancelled
+        } catch (error: Exception) {
+            markFailed(scanId, scanned, error)
+            throw error
         }
     }
+
+    private suspend fun markFailed(scanId: String, scanned: Int, error: Exception) =
+        withContext(NonCancellable) {
+            // Best-effort terminal state: preserve the original scan failure even if
+            // the database is also unavailable while recording the failure.
+            try {
+                val session = sessionDao.findById(scanId) ?: return@withContext
+                val detections = findingDao.countDetectionsForScan(scanId)
+                sessionDao.insertOrReplace(
+                    session.copy(
+                        completedAtEpochMillis = System.currentTimeMillis(),
+                        status = "FAILED",
+                        scannedItemCount = scanned,
+                        detectionCount = detections,
+                        errorMessage = "Scan stopped unexpectedly: ${error.javaClass.simpleName}"
+                    )
+                )
+            } catch (_: Exception) {
+                // The original exception is rethrown by the caller.
+            }
+        }
 
     private suspend fun markCancelled(scanId: String, scanned: Int) = withContext(NonCancellable) {
         val session = sessionDao.findById(scanId) ?: return@withContext
