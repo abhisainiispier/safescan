@@ -307,7 +307,7 @@ private fun HomeScreen(
                     if (scanState.running) {
                         LinearProgressIndicator(progress = { scanState.progress }, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("\${scanState.completed}/\${scanState.total} checked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            Text("${scanState.completed}/${scanState.total} checked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = onCancelScan) { Text("Cancel") }
                         }
                     } else {
