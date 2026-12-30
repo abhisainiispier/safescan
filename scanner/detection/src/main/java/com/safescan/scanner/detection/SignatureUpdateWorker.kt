@@ -63,7 +63,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            Result.retry(workDataOf(OUTPUT_STATUS to STATUS_RETRYING))
+            Result.retry()
         }
     }
 
@@ -106,7 +106,6 @@ class SignatureUpdateWorker @AssistedInject constructor(
         const val STATUS_UPDATED = "UPDATED"
         const val STATUS_UP_TO_DATE = "UP_TO_DATE"
         const val STATUS_FAILED = "FAILED"
-        const val STATUS_RETRYING = "RETRYING"
         const val FUTURE_CLOCK_TOLERANCE_MS = 24 * 60 * 60 * 1000L
     }
 }
