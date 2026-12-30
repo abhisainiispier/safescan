@@ -268,8 +268,9 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        if (permissionAuditJob?.isActive == true) return
+        if (permissionAuditJob?.isCompleted == false) return
         permissionAuditJob = lifecycleScope.launch {
+            val runningJob = currentCoroutineContext()[Job]
             mutableScanState.value = mutableScanState.value.copy(
                 auditRunning = true,
                 auditCompleted = 0,
@@ -316,7 +317,9 @@ class MainActivity : ComponentActivity() {
                     message = "Permission audit failed: ${error.message ?: "unknown error"}"
                 )
             } finally {
-                permissionAuditJob = null
+                if (permissionAuditJob === runningJob) {
+                    permissionAuditJob = null
+                }
             }
         }
     }
