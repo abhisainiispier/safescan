@@ -633,59 +633,72 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
         SignatureUpdateConfig.SIGNATURE_URL.isNotBlank() &&
         SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isNotBlank()
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Text("Protection settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Manage updates and privacy information.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Protection Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Manage virus definitions and scanner settings.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.SystemSecurityUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+                        Spacer(Modifier.size(10.dp))
+                        Text("Virus Definitions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        StatusTag(if (configured) "CONFIGURED" else "UNAVAILABLE")
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Database v\${state.lastVersion}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(if (state.lastSuccessfulAt > 0L) "Updated: \${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(if (configured) "Automatic updates scheduled every 24 hours" else "Signed database feed is not configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("What SafeScan checks", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SettingsFeature(Icons.Default.Apps, "Installed\nAPKs", Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.FolderOpen, "Selected\nfiles", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SettingsFeature(Icons.Default.Security, "App\npermissions", Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.SystemSecurityUpdate, "Signature\nhashes", Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        item {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.size(10.dp))
+                        Text("Protection Info", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Default.SystemSecurityUpdate, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp), contentDescription = null)
-                        Text("Virus definitions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("Real-time protection inactive", fontWeight = FontWeight.Medium)
+                            Text("On-demand scans only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Feed configuration", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                        StatusTag(if (configured) "CONFIGURED" else "NOT CONFIGURED")
-                    }
-                    Text("Database version: ${state.lastVersion}")
-                    Text(if (state.lastSuccessfulAt > 0L) "Last updated: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update recorded.")
-                    Text(
-                        if (configured) "The signed feed settings are present. Update execution is not available from this screen yet." else "Signature updates are unavailable until a trusted feed URL, detached signature URL, and verification public key are configured.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text("Automatic updates are scheduled every 24 hours only when the signed feed is configured and network access is available.", style = MaterialTheme.typography.bodySmall)
+                    Text("Scans run locally. Updates require network access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("What SafeScan checks", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("• APK files for installed apps visible to Android")
-                    Text("• Files and folders that you explicitly select")
-                    Text("• Sensitive permissions requested by visible apps")
-                    Text("• File hashes against the locally stored signature database")
-                }
-            }
-        }
-        item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Important protection limits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("SafeScan does not currently provide continuous, real-time file protection.")
-                    Text("Android package visibility can hide some installed apps from scans.")
-                    Text("A clean scan means no known signature match was found in the items checked. It is not a guarantee that the device or files are malware-free.")
-                    Text("Scans and hash matching run on your device. Signature updates require network access when configured.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
+    }
+}
+@Composable
+private fun SettingsFeature(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 
