@@ -510,13 +510,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("${totalHistoryCount} Scan  ·  ${checkedTotal} Checked  ·  ${detectionTotal} Threats", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("Recent activity  ·  $checkedTotal checked  ·  $detectionTotal known matches", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
-                        StatusTag(if (detectionTotal == 0) "DEVICE CLEAN" else "THREATS FOUND")
+                        StatusTag(if (detectionTotal == 0) "NO KNOWN MATCHES" else "KNOWN THREATS")
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        HistoryMetric("Scans", totalHistoryCount.toString(), Modifier.weight(1f))
+                        HistoryMetric("Recent scans", history.size.toString(), Modifier.weight(1f))
                         androidx.compose.material3.VerticalDivider(Modifier.height(44.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         HistoryMetric("Checked", checkedTotal.toString(), Modifier.weight(1f))
                         androidx.compose.material3.VerticalDivider(Modifier.height(44.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -665,7 +665,7 @@ private fun HistoryMetric(label: String, value: String, modifier: Modifier = Mod
 @Composable
 private fun StatusTag(value: String) {
     val normalized = value.uppercase()
-    val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR")
+    val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED")
     val container = if (attention) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (attention) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
     Surface(shape = RoundedCornerShape(50), color = container) {
