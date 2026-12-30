@@ -13,7 +13,12 @@ class ThreatActionHandler @Inject constructor(
 ) {
     /** Launches Android's own uninstall confirmation UI; it does not uninstall silently. */
     fun requestUninstall(packageName: String) {
-        require(packageName.isNotBlank()) { "Package name must not be blank." }
+        require(AndroidPackageName.isValid(packageName)) {
+            "A valid Android application ID is required."
+        }
+        require(packageName != context.packageName) {
+            "SafeScan cannot request its own uninstall from a scan finding."
+        }
         val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
