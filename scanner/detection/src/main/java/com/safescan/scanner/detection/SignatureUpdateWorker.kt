@@ -62,7 +62,11 @@ class SignatureUpdateWorker @AssistedInject constructor(
             Result.success(workDataOf(OUTPUT_STATUS to STATUS_UPDATED, OUTPUT_VERSION to metadata.version))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
+        } catch (_: IllegalArgumentException) {
+            // Invalid metadata, signatures, or feed records are permanent failures.
+            failedResult()
         } catch (_: Exception) {
+            // Network and transient storage failures can be retried by WorkManager.
             Result.retry()
         }
     }
@@ -78,7 +82,13 @@ class SignatureUpdateWorker @AssistedInject constructor(
         }
         try {
             connection.connect()
-            require(connection.responseCode == HttpURLConnection.HTTP_OK) { "Feed request failed." }
+            val responseCode = connection.responseCode
+            if (responseCode != HttpURLConnection.HTTP_OK) {
+                if (SignatureUpdateHttpPolicy.shouldRetry(responseCode)) {
+                    throw java.io.IOException("Temporary feed server response: $responseCode")
+                }
+                throw IllegalArgumentException("Feed request rejected with HTTP $responseCode.")
+            }
             val declaredLength = connection.contentLengthLong
             require(declaredLength <= maxBytes) { "Feed exceeds size limit." }
             val output = ByteArrayOutputStream()
