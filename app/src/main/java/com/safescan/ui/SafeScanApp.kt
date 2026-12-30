@@ -494,51 +494,50 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         val matchesFilter = when (selectedFilter) {
             "DETECTIONS" -> entry.session.detectionCount > 0
             "CANCELLED" -> entry.session.status.equals("CANCELLED", ignoreCase = true)
-            "NEEDS_REVIEW" -> !entry.session.errorMessage.isNullOrBlank() ||
-                entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
-                entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true)
+            "NEEDS_REVIEW" -> !entry.session.errorMessage.isNullOrBlank() || entry.findings.any { it.riskLevel == "NOT_SCANNED" } || entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true)
             else -> true
         }
-        val searchText = listOf(
-            entry.session.scanType,
-            entry.session.status,
-            entry.session.errorMessage.orEmpty(),
-            entry.findings.joinToString(" ") { it.displayName + " " + it.reason }
-        ).joinToString(" ").lowercase()
+        val searchText = listOf(entry.session.scanType, entry.session.status, entry.session.errorMessage.orEmpty(), entry.findings.joinToString(" ") { it.displayName + " " + it.reason }).joinToString(" ").lowercase()
         matchesFilter && (query.isBlank() || searchText.contains(query.trim().lowercase()))
     }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    val checkedTotal = history.sumOf { it.session.scannedItemCount }
+    val detectionTotal = history.sumOf { it.session.detectionCount }
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Text("Security activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Your recent scans and items that need attention.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Security Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Recent scans and threats detected.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search scans or findings") }, leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) }, shape = RoundedCornerShape(28.dp))
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("ALL" to "All", "DETECTIONS" to "Detections", "NEEDS_REVIEW" to "Needs review", "CANCELLED" to "Cancelled").forEach { (value, label) ->
-                    FilterChip(
-                        selected = selectedFilter == value,
-                        onClick = { selectedFilter = value },
-                        label = { Text(label) }
-                    )
+                    FilterChip(selected = selectedFilter == value, onClick = { selectedFilter = value }, label = { Text(label) })
                 }
             }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Search scans or findings") }
-            )
-            Text("${filteredHistory.size} matching • Showing ${history.size} of $totalHistoryCount saved scans", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        item {
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("\${totalHistoryCount} Scans  •  \${checkedTotal} Checked  •  \${detectionTotal} Threats", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        StatusTag(if (detectionTotal == 0) "DEVICE CLEAN" else "THREATS FOUND")
+                    }
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        HistoryMetric("Total scans", totalHistoryCount.toString(), Modifier.weight(1f))
+                        androidx.compose.material3.VerticalDivider(Modifier.height(48.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        HistoryMetric("Checked", checkedTotal.toString(), Modifier.weight(1f))
+                        androidx.compose.material3.VerticalDivider(Modifier.height(48.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        HistoryMetric("Detections", detectionTotal.toString(), Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        item { Text("\${filteredHistory.size} matching scans found", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (filteredHistory.isEmpty()) {
             item {
                 Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -551,61 +550,47 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             }
         }
         items(filteredHistory, key = { it.session.scanId }) { entry ->
-            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.session.scanType.replace('_', ' '), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        val needsAttention = entry.session.detectionCount > 0 ||
-                            entry.session.status.equals("CANCELLED", ignoreCase = true) ||
-                            entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true) ||
-                            !entry.session.errorMessage.isNullOrBlank()
-                        Icon(
-                            if (needsAttention) Icons.Default.WarningAmber else Icons.Default.CheckCircle,
-                            null,
-                            tint = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                        )
+            val needsAttention = entry.session.detectionCount > 0 || entry.session.status.equals("CANCELLED", ignoreCase = true) || entry.session.status.equals("COMPLETED_WITH_ERRORS", ignoreCase = true) || !entry.session.errorMessage.isNullOrBlank()
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), border = androidx.compose.foundation.BorderStroke(1.dp, (if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = 0.45f))) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(entry.session.scanType.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("\${formatTimestamp(entry.session.startedAtEpochMillis)}  •  Duration: \${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(if (needsAttention) Icons.Default.WarningAmber else Icons.Default.CheckCircle, null, tint = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     }
-                    Text(formatTimestamp(entry.session.startedAtEpochMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Duration: ${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StatusTag(entry.session.status)
-                        Text("${entry.session.scannedItemCount} checked • ${entry.session.detectionCount} threats", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    }
+                    Text("\${entry.session.scannedItemCount} items checked  •  \${entry.session.detectionCount} threats found", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    StatusTag(entry.session.status)
+                    entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     entry.findings.forEach { finding ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(finding.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                                     StatusTag(finding.riskLevel)
                                 }
                                 Text(finding.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
-                                    OutlinedButton(onClick = { onFindingAction(finding) }) {
-                                        Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
-                                    }
-                                } else if (finding.actionTaken != null) {
-                                    Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                                if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) OutlinedButton(onClick = { onFindingAction(finding) }) { Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion") }
+                                else if (finding.actionTaken != null) Text("Action: \${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
             }
         }
-        if (history.size < totalHistoryCount) {
-            item {
-                OutlinedButton(onClick = onLoadOlder, modifier = Modifier.fillMaxWidth()) {
-                    Text("Load older scans")
-                }
-            }
-        }
+        if (history.size < totalHistoryCount) item { OutlinedButton(onClick = onLoadOlder, modifier = Modifier.fillMaxWidth()) { Text("Load older scans") } }
+    }
+}
+
+@Composable
+private fun HistoryMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     }
 }
 
