@@ -466,8 +466,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("SCAN SUMMARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                            Text("\u0024{totalHistoryCount} scans · \u0024{checkedTotal} checked · \u0024{detectionTotal} threats", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("${totalHistoryCount} Scan  ·  ${checkedTotal} Checked  ·  ${detectionTotal} Threats", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
                         StatusTag(if (detectionTotal == 0) "DEVICE CLEAN" else "THREATS FOUND")
                     }
@@ -484,7 +483,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("\u0024{filteredHistory.size} matching scans", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text("${filteredHistory.size} matching scans", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 if (query.isNotBlank() || selectedFilter != "ALL") {
                     TextButton(onClick = { query = ""; selectedFilter = "ALL" }) { Text("Clear filters") }
                 }
@@ -523,11 +522,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    (if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = 0.35f)
-                )
+                colors = CardDefaults.cardColors(containerColor = if (needsAttention) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, (if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = 0.55f))
             ) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -536,13 +532,9 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(entry.session.scanType.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("\u0024{formatTimestamp(entry.session.startedAtEpochMillis)} · \u0024{formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        StatusTag(entry.session.status)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        StatusTag("\u0024{entry.session.scannedItemCount} CHECKED")
-                        StatusTag("\u0024{entry.session.detectionCount} THREATS")
+                            Text("${formatTimestamp(entry.session.startedAtEpochMillis)}  ·  Duration: ${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${entry.session.scannedItemCount} items checked · ${entry.session.detectionCount} threats found", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            StatusTag(entry.session.status)
                     }
                     entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -560,7 +552,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                         Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
                                     }
                                 } else if (finding.actionTaken != null) {
-                                    Text("Action: \u0024{finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
