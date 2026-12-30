@@ -250,17 +250,24 @@ class ScanCoordinator @Inject constructor(
         }
 
     private suspend fun markCancelled(scanId: String, scanned: Int) = withContext(NonCancellable) {
-        val session = sessionDao.findById(scanId) ?: return@withContext
-        val detections = findingDao.countDetectionsForScan(scanId)
-        sessionDao.insertOrReplace(
-            session.copy(
-                completedAtEpochMillis = System.currentTimeMillis(),
-                status = "CANCELLED",
-                scannedItemCount = scanned,
-                detectionCount = detections,
-                errorMessage = "Scan cancelled by the user"
+        // Cancellation must remain cancellation even if the database is unavailable
+        // while persisting the terminal state. Never replace the original cancellation
+        // signal with a secondary persistence exception.
+        try {
+            val session = sessionDao.findById(scanId) ?: return@withContext
+            val detections = findingDao.countDetectionsForScan(scanId)
+            sessionDao.insertOrReplace(
+                session.copy(
+                    completedAtEpochMillis = System.currentTimeMillis(),
+                    status = "CANCELLED",
+                    scannedItemCount = scanned,
+                    detectionCount = detections,
+                    errorMessage = "Scan cancelled by the user"
+                )
             )
-        )
+        } catch (_: Exception) {
+            // Best effort, matching markFailed: preserve the original cancellation.
+        }
     }
 
     private suspend fun finish(scanId: String, scanned: Int, detections: Int, errors: Int) {

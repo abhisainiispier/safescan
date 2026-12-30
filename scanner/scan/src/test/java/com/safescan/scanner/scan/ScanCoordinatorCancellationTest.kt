@@ -39,6 +39,19 @@ class ScanCoordinatorCancellationTest {
     }
 
     @Test
+    fun cancellationIsNotReplacedWhenTerminalStateCannotBePersisted() = runBlocking {
+        val sessions = RecordingScanSessionDao(failCancelledWrite = true)
+        val findings = RecordingScanFindingDao()
+
+        val progress = coordinator(sessions, findings).quickScan(emptyList()).take(1).toList()
+
+        assertEquals(1, progress.size)
+        // The database failure is intentionally swallowed; the original flow cancellation
+        // still completes normally for the collector and the last durable state stays RUNNING.
+        assertEquals("RUNNING", sessions.savedSession?.status)
+    }
+
+    @Test
     fun unreadableApkSplitIsRecordedAsIncompleteScan() = runBlocking {
         val readable = File.createTempFile("safescan-coordinator-readable", ".apk")
         readable.writeText("test apk content")
@@ -226,11 +239,15 @@ class ScanCoordinatorCancellationTest {
     )
 
     private class RecordingScanSessionDao(
-        private var failFirstRead: Boolean = false
+        private var failFirstRead: Boolean = false,
+        private val failCancelledWrite: Boolean = false
     ) : ScanSessionDao {
         var savedSession: ScanSessionEntity? = null
 
         override suspend fun insertOrReplace(session: ScanSessionEntity) {
+            if (failCancelledWrite && session.status == "CANCELLED") {
+                throw IllegalStateException("database write failed")
+            }
             savedSession = session
         }
 
