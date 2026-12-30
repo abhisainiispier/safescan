@@ -57,6 +57,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -189,6 +191,12 @@ private fun SmartScanScreen(
     onQuickScan: () -> Unit,
     onCancelScan: () -> Unit
 ) {
+    val targetProgress = if (scanState.running) scanState.progress else if (scanState.hasScanResult) 1f else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(durationMillis = 420),
+        label = "scan-progress"
+    )
     Column(
         modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -212,14 +220,24 @@ private fun SmartScanScreen(
             ) {
                 Box(modifier = Modifier.size(190.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        progress = { if (scanState.running) scanState.progress else if (scanState.hasScanResult) 1f else 0f },
+                        progress = { animatedProgress },
                         modifier = Modifier.fillMaxSize(),
                         strokeWidth = 9.dp,
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(42.dp))
+                        Icon(
+                            imageVector = when {
+                                scanState.running || !scanState.hasScanResult -> Icons.Default.Security
+                                scanState.detections > 0 -> Icons.Default.WarningAmber
+                                scanState.errors > 0 -> Icons.Default.ManageSearch
+                                else -> Icons.Default.CheckCircle
+                            },
+                            contentDescription = null,
+                            tint = if (scanState.detections > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(42.dp)
+                        )
                         Text(
                             if (scanState.running) "${(scanState.progress * 100).toInt()}%" else if (scanState.hasScanResult) "Complete" else "Ready",
                             style = MaterialTheme.typography.headlineSmall,
