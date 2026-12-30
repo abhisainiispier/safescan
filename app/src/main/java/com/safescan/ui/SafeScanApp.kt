@@ -238,9 +238,9 @@ private fun HomeScreen(
                         MetricPill("Review", if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
                     }
                     if (!scanState.running) {
-                        Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
-                            Text("  Scan device now")
+                        Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
+                            Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text("  RUN SMART SCAN", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
