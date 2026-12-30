@@ -278,62 +278,43 @@ private fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(contentPadding),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Your security, at a glance", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Scan apps and files. Review app permissions.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Device Security", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Your protection at a glance", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
-                            Icon(if (scanState.detections == 0) Icons.Default.Shield else Icons.Default.WarningAmber, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                            Icon(if (scanState.detections > 0) Icons.Default.WarningAmber else Icons.Default.Shield, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(26.dp))
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                when {
-                                    scanState.running -> "Scan in progress"
-                                    !scanState.hasScanResult -> "No scan completed yet"
-                                    scanState.detections > 0 || scanState.errors > 0 -> "Review recommended"
-                                    else -> "Scan complete"
-                                },
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(scanState.title, style = MaterialTheme.typography.bodyMedium)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(when {
+                                scanState.running -> "Scanning your device"
+                                !scanState.hasScanResult -> "Ready to scan"
+                                scanState.detections > 0 || scanState.errors > 0 -> "Attention recommended"
+                                else -> "No known threats found"
+                            }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text(if (scanState.running) scanState.title else if (scanState.hasScanResult) "Latest scan result" else "Run a scan to check visible apps", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     if (scanState.running) {
                         LinearProgressIndicator(progress = { scanState.progress }, modifier = Modifier.fillMaxWidth())
-                        Text("${scanState.completed} of ${scanState.total} items checked")
-                        OutlinedButton(onClick = onCancelScan, modifier = Modifier.fillMaxWidth()) {
-                            Text("Cancel scan")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("\${scanState.completed}/\${scanState.total} checked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = onCancelScan) { Text("Cancel") }
                         }
-                        scanState.latestItem?.let { Text("Scanning: $it", style = MaterialTheme.typography.bodySmall) }
                     } else {
-                        Text(
-                            if (scanState.message != null) scanState.message else "Run a scan to check apps visible to Android or files you select.",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricPill("Threats", if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
-                        MetricPill("Review", if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
-                    }
-                    if (!scanState.running) {
-                        Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
-                            Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricPill("Threats", if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
+                            MetricPill("Review", if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
+                        }
+                        Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
+                            Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
                             Text("  RUN SMART SCAN", fontWeight = FontWeight.Bold)
                         }
                     }
@@ -341,104 +322,45 @@ private fun HomeScreen(
             }
         }
         item {
-            Text("Your protection tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Tools currently available in SafeScan.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.Apps,
-                    title = "App Scanner",
-                    subtitle = "Check installed apps",
-                    onClick = onQuickScan,
-                    enabled = !scanState.running
-                )
-                ActionCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.FolderOpen,
-                    title = "File Scanner",
-                    subtitle = "Check files and folders",
-                    onClick = onFolderScan,
-                    enabled = !scanState.running
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Protection tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onOpenSettings) { Text("Database") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionCard(Modifier.weight(1f), Icons.Default.Apps, "App Scanner", "Installed apps", onQuickScan, !scanState.running)
+                ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File Scanner", "Files and folders", onFolderScan, !scanState.running)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionCard(Modifier.weight(1f), Icons.Default.Security, "Permission Audit", "Review app access", onPermissionAudit, !scanState.running && !scanState.auditRunning)
+                ActionCard(Modifier.weight(1f), Icons.Default.ManageSearch, "Select Files", "Choose files to scan", onIndividualFileScan, !scanState.running)
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionCard(modifier = Modifier.weight(1f), icon = Icons.Default.Security, title = "Permission Advisor", subtitle = "Review app permissions", onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning)
-                ActionCard(modifier = Modifier.weight(1f), icon = Icons.Default.SystemSecurityUpdate, title = "Malware Database", subtitle = "View definitions status", onClick = onOpenSettings, enabled = true)
-            }
-        }
-        item {
-            ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.ManageSearch, title = "Scan selected files", subtitle = "Choose one or more files to scan", onClick = onIndividualFileScan, enabled = !scanState.running)
-        }
-        item {
-            ActionCard(modifier = Modifier.fillMaxWidth(), icon = Icons.Default.History, title = "Scan History", subtitle = "View previous scan results", onClick = onOpenHistory, enabled = true)
-        }
-        item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Security, tint = MaterialTheme.colorScheme.primary, contentDescription = null)
-                        Text(" Permission audit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                    Text("Review sensitive permissions requested by apps visible to Android. Android may hide some preinstalled or non-launchable apps from this list.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (scanState.auditRunning) "Audit in progress" else "Audit visible apps")
+                        Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(" Permission audit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning) { Text(if (scanState.auditRunning) "Running" else "Run audit") }
                     }
                     if (scanState.auditRunning) {
                         LinearProgressIndicator(progress = { if (scanState.auditTotal > 0) (scanState.auditCompleted.toFloat() / scanState.auditTotal).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
-                        Text("Reviewed ${scanState.auditCompleted} of ${scanState.auditTotal} apps")
-                        OutlinedButton(onClick = onCancelPermissionAudit, modifier = Modifier.fillMaxWidth()) {
-                            Text("Cancel permission audit")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("\${scanState.auditCompleted}/\${scanState.auditTotal} apps reviewed", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            TextButton(onClick = onCancelPermissionAudit) { Text("Cancel") }
                         }
-                    }
-                    if (permissionAudits.isNotEmpty()) {
-                        Text("Reviewed ${permissionAudits.size} apps • High risk: ${permissionAudits.sumOf { it.highRiskCount }} • Medium risk: ${permissionAudits.sumOf { it.mediumRiskCount }}")
-                        permissionAudits.sortedWith(compareByDescending<AppPermissionAudit> { it.highRiskCount }.thenByDescending { it.mediumRiskCount }.thenBy { it.appName.lowercase() }).forEach { audit ->
-                            var expanded by remember(audit.packageName) { mutableStateOf(false) }
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                            ) {
-                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(audit.appName, fontWeight = FontWeight.SemiBold)
-                                            Text("${audit.grantedPermissionCount} granted • ${audit.requestedPermissionCount} requested", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        TextButton(onClick = { expanded = !expanded }) {
-                                            Text(if (expanded) "Hide" else "Details")
-                                        }
-                                    }
-                                    if (audit.highRiskCount > 0 || audit.mediumRiskCount > 0) {
-                                        Text("High: ${audit.highRiskCount} • Medium: ${audit.mediumRiskCount}", style = MaterialTheme.typography.labelMedium)
-                                    } else {
-                                        Text("No flagged sensitive permissions", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    if (expanded) {
-                                        if (audit.findings.isEmpty()) {
-                                            Text("No permissions in the current review list.", style = MaterialTheme.typography.bodySmall)
-                                        } else {
-                                            audit.findings.forEach { finding ->
-                                                Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text("${finding.title} • ${finding.risk.name}", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
-                                                    Text("${if (finding.granted) "Granted" else "Not granted"} • ${finding.permission}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                    Text(finding.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    } else if (permissionAudits.isNotEmpty()) {
+                        val highRisk = permissionAudits.sumOf { it.highRiskCount }
+                        val mediumRisk = permissionAudits.sumOf { it.mediumRiskCount }
+                        Text("\${permissionAudits.size} apps reviewed  •  $highRisk high risk  •  $mediumRisk medium risk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text("No permission audit has been run yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Review sensitive permissions requested by visible apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Permission flags are review indicators, not proof that an app is malicious.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+        item { ActionCard(Modifier.fillMaxWidth(), Icons.Default.History, "Scan History", "View previous scan results", onOpenHistory, true) }
     }
 }
 
