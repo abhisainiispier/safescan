@@ -277,38 +277,39 @@ class MainActivity : ComponentActivity() {
                 auditTotal = 0,
                 message = "Preparing permission audit."
             )
+            val completedAudits = mutableListOf<AppPermissionAudit>()
             try {
                 mutableAudits.value = emptyList()
-                mutableAudits.value = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     val apps = installedAppSource.getInstalledApps()
                     mutableScanState.value = mutableScanState.value.copy(
                         auditTotal = apps.size,
                         message = if (apps.isEmpty()) "No visible apps were available for permission review." else "Reviewing app permissions."
                     )
                     val coroutineContext = currentCoroutineContext()
-                    buildList {
-                        for ((index, app) in apps.withIndex()) {
-                            coroutineContext.ensureActive()
-                            try {
-                                add(permissionAuditEngine.audit(app.packageName, app.displayName))
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                // One package disappearing or rejecting inspection must not abort the full audit.
-                            } finally {
-                                mutableScanState.value = mutableScanState.value.copy(auditCompleted = index + 1)
-                            }
+                    for ((index, app) in apps.withIndex()) {
+                        coroutineContext.ensureActive()
+                        try {
+                            completedAudits += permissionAuditEngine.audit(app.packageName, app.displayName)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // One package disappearing or rejecting inspection must not abort the full audit.
+                        } finally {
+                            mutableScanState.value = mutableScanState.value.copy(auditCompleted = index + 1)
                         }
                     }
                 }
+                mutableAudits.value = completedAudits.toList()
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
                     message = "Permission audit completed. Reviewed ${mutableScanState.value.auditCompleted} of ${mutableScanState.value.auditTotal} visible apps."
                 )
             } catch (cancelled: CancellationException) {
+                mutableAudits.value = completedAudits.toList()
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
-                    message = "Permission audit cancelled. Completed results were not retained."
+                    message = "Permission audit cancelled. Partial results are shown for ${completedAudits.size} apps reviewed."
                 )
                 throw cancelled
             } catch (error: Exception) {
