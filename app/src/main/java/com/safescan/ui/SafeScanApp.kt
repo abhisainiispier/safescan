@@ -456,6 +456,7 @@ private fun ActionCard(
 private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
+    var expandedScanId by rememberSaveable { mutableStateOf<String?>(null) }
     val filteredHistory = history.filter { entry ->
         val matchesFilter = when (selectedFilter) {
             "DETECTIONS" -> entry.session.detectionCount > 0
@@ -622,17 +623,19 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            contentDescription = "Scan details",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        if (entry.findings.isNotEmpty() || !entry.session.errorMessage.isNullOrBlank()) {
+                            TextButton(onClick = {
+                                expandedScanId = if (expandedScanId == entry.session.scanId) null else entry.session.scanId
+                            }) {
+                                Text(if (expandedScanId == entry.session.scanId) "Hide details" else "View details (" + entry.findings.size + ")")
+                            }
+                        }
                     }
-                    entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    }
-                    entry.findings.forEach { finding ->
+                    if (expandedScanId == entry.session.scanId) {
+                        entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        entry.findings.forEach { finding ->
                         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -648,6 +651,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                     Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                        }
                         }
                     }
                 }
