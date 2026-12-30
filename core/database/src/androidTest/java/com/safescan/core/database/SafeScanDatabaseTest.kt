@@ -33,7 +33,7 @@ class SafeScanDatabaseTest {
     }
 
     @Test
-    fun scanSessionAndFindingsPersistAndCascadeOnSessionDeletion() {
+    fun scanSessionAndFindingsPersistAndCascadeOnSessionDeletion() = kotlinx.coroutines.runBlocking {
         val sessionDao = database.scanSessionDao()
         val findingDao = database.scanFindingDao()
         val session = ScanSessionEntity(
@@ -44,26 +44,24 @@ class SafeScanDatabaseTest {
             scannedItemCount = 1
         )
         sessionDao.insertOrReplace(session)
-        val findingId = kotlinx.coroutines.runBlocking {
-            findingDao.insert(
-                ScanFindingEntity(
-                    scanId = session.scanId,
-                    itemType = "FILE",
-                    displayName = "sample.apk",
-                    riskLevel = "MALICIOUS",
-                    reason = "Database persistence test",
-                    detectedAtEpochMillis = 200L
-                )
+        val findingId = findingDao.insert(
+            ScanFindingEntity(
+                scanId = session.scanId,
+                itemType = "FILE",
+                displayName = "sample.apk",
+                riskLevel = "MALICIOUS",
+                reason = "Database persistence test",
+                detectedAtEpochMillis = 200L
             )
-        }
+        )
 
-        assertNotNull(kotlinx.coroutines.runBlocking { sessionDao.findById(session.scanId) })
-        assertNotNull(kotlinx.coroutines.runBlocking { findingDao.findById(findingId) })
+        assertNotNull(sessionDao.findById(session.scanId))
+        assertNotNull(findingDao.findById(findingId))
 
-        kotlinx.coroutines.runBlocking { sessionDao.deleteById(session.scanId) }
+        sessionDao.deleteById(session.scanId)
 
-        assertNull(kotlinx.coroutines.runBlocking { sessionDao.findById(session.scanId) })
-        assertNull(kotlinx.coroutines.runBlocking { findingDao.findById(findingId) })
+        assertNull(sessionDao.findById(session.scanId))
+        assertNull(findingDao.findById(findingId))
     }
 
     @Test
