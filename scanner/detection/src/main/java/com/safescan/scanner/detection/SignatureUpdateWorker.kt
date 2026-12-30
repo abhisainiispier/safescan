@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.safescan.core.database.dao.MalwareSignatureDao
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -26,7 +27,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
         if (SignatureUpdateConfig.FEED_URL.isBlank() ||
             SignatureUpdateConfig.SIGNATURE_URL.isBlank() ||
             SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isBlank()
-        ) return@withContext Result.failure()
+        ) return@withContext failedResult()
 
         try {
             val feed = downloadHttps(SignatureUpdateConfig.FEED_URL, SignatureUpdateConfig.MAX_FEED_BYTES)
@@ -36,7 +37,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
             ).toString(Charsets.US_ASCII).trim()
 
             if (!verifier.verify(feed, detachedSignature, SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64)) {
-                return@withContext Result.failure()
+                return@withContext failedResult()
             }
 
             val now = System.currentTimeMillis()
@@ -44,25 +45,25 @@ class SignatureUpdateWorker @AssistedInject constructor(
             val metadata = SignedFeedMetadata.parse(feedText)
             val state = SignatureUpdateState(applicationContext)
 
-            if (metadata.expiresAtEpochMillis <= now) return@withContext Result.failure()
+            if (metadata.expiresAtEpochMillis <= now) return@withContext failedResult()
             // Reject releases dated more than 24 hours ahead of the device clock.
             if (metadata.generatedAtEpochMillis > now + FUTURE_CLOCK_TOLERANCE_MS) {
-                return@withContext Result.failure()
+                return@withContext failedResult()
             }
             if (metadata.version <= state.lastVersion ||
                 metadata.generatedAtEpochMillis < state.lastGeneratedAt
-            ) return@withContext Result.success()
+            ) return@withContext Result.success(workDataOf(OUTPUT_STATUS to STATUS_UP_TO_DATE))
 
             val parsed = parser.parse(feedText, SignatureUpdateConfig.SOURCE_ID, metadata.generatedAtEpochMillis)
-            if (parsed.isEmpty()) return@withContext Result.failure()
+            if (parsed.isEmpty()) return@withContext failedResult()
 
             signatureDao.replaceSource(SignatureUpdateConfig.SOURCE_ID, parsed)
             state.recordSuccess(metadata.version, metadata.generatedAtEpochMillis, now)
-            Result.success()
+            Result.success(workDataOf(OUTPUT_STATUS to STATUS_UPDATED, OUTPUT_VERSION to metadata.version))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            Result.retry()
+            Result.retry(workDataOf(OUTPUT_STATUS to STATUS_RETRYING))
         }
     }
 
@@ -97,7 +98,15 @@ class SignatureUpdateWorker @AssistedInject constructor(
         }
     }
 
+    private fun failedResult(): Result = Result.failure(workDataOf(OUTPUT_STATUS to STATUS_FAILED))
+
     private companion object {
+        const val OUTPUT_STATUS = "signature_update_status"
+        const val OUTPUT_VERSION = "signature_update_version"
+        const val STATUS_UPDATED = "UPDATED"
+        const val STATUS_UP_TO_DATE = "UP_TO_DATE"
+        const val STATUS_FAILED = "FAILED"
+        const val STATUS_RETRYING = "RETRYING"
         const val FUTURE_CLOCK_TOLERANCE_MS = 24 * 60 * 60 * 1000L
     }
 }

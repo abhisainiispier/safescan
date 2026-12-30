@@ -688,12 +688,19 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeUpdate = updateWork.firstOrNull { !it.state.isFinished }
     val latestUpdate = updateWork.firstOrNull()
+    val resultStatus = latestUpdate?.outputData?.getString("signature_update_status")
+    val resultVersion = latestUpdate?.outputData?.getLong("signature_update_version", 0L) ?: 0L
     val updateStatus = when {
         activeUpdate?.state == WorkInfo.State.ENQUEUED -> "Update queued"
-        activeUpdate?.state == WorkInfo.State.RUNNING -> "Checking for updates…"
+        activeUpdate?.state == WorkInfo.State.RUNNING -> "Checking and verifying signed definitions…"
+        latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
+            "Definitions updated to v$resultVersion"
+        latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
+            "Already up to date"
         latestUpdate?.state == WorkInfo.State.SUCCEEDED -> "Update check completed"
-        latestUpdate?.state == WorkInfo.State.FAILED -> "Update check failed"
+        latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED" -> "Update failed — feed verification or validation did not pass"
         latestUpdate?.state == WorkInfo.State.CANCELLED -> "Update check cancelled"
+        resultStatus == "RETRYING" -> "Network issue — retry scheduled"
         else -> null
     }
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
