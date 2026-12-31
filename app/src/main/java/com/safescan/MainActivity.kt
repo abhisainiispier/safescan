@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var permissionAuditJob: Job? = null
 
     private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
+    private val pendingUninstallPreferences by lazy { getSharedPreferences("safescan_pending_uninstall", MODE_PRIVATE) }
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) showFileScanMessage(getString(R.string.folder_selection_cancelled))
@@ -66,6 +67,28 @@ class MainActivity : ComponentActivity() {
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) showFileScanMessage(getString(R.string.no_files_selected_retry))
         else startSelectedFileScan(uris)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        verifyPendingUninstall()
+    }
+
+    private fun verifyPendingUninstall() {
+        val packageName = pendingUninstallPreferences.getString("package_name", null) ?: return
+        val findingId = pendingUninstallPreferences.getLong("finding_id", -1L)
+        lifecycleScope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                runCatching { installedAppSource.getInstalledApp(packageName) == null }.getOrDefault(false)
+            }
+            if (removed && findingId > 0L) {
+                historyRepository.updateFindingAction(findingId, "APP_UNINSTALLED")
+                pendingUninstallPreferences.edit().clear().apply()
+                mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.app_uninstall_confirmed))
+            } else if (!removed) {
+                mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.app_uninstall_not_confirmed))
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -342,7 +365,11 @@ class MainActivity : ComponentActivity() {
                 val packageName = finding.packageName
                 if (!packageName.isNullOrBlank()) {
                     threatActionHandler.requestUninstall(packageName)
-                    historyRepository.updateFindingAction(finding.findingId, "UNINSTALL_REQUESTED")
+                    pendingUninstallPreferences.edit()
+                        .putString("package_name", packageName)
+                        .putLong("finding_id", finding.findingId)
+                        .apply()
+                    mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.app_uninstall_pending))
                 } else {
                     val rawUri = finding.documentUri ?: throw IllegalArgumentException("No document URI is available.")
                     val deleted = withContext(Dispatchers.IO) {
