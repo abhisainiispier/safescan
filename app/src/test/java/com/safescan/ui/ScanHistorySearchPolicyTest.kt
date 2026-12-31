@@ -21,10 +21,9 @@ class ScanHistorySearchPolicyTest {
     )
 
     @Test
-    fun searchesDisplayNamePackageThreatAndHash() {
+    fun searchesDisplayNamePackageAndHash() {
         assertTrue(matches("Banking sample.apk"))
         assertTrue(matches("com.example.banking"))
-        assertTrue(matches("Android.Trojan.Test"))
         assertTrue(matches("a".repeat(64)))
     }
 
@@ -37,8 +36,8 @@ class ScanHistorySearchPolicyTest {
     }
 
     @Test
-    fun ignoresCaseAndSurroundingWhitespace() {
-        assertTrue(matches("  ANDROID.TROJAN.TEST  "))
+    fun ignoresCaseAndSurroundingWhitespaceForPersistedFields() {
+        assertTrue(matches("  BANKING SAMPLE.APK  "))
     }
 
     @Test
