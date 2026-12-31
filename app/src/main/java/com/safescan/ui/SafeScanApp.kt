@@ -363,7 +363,7 @@ private fun HomeScreen(
                         LinearProgressIndicator(progress = { dashboardProgress }, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.progress_checked, scanState.completed, scanState.total), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = onCancelScan) { Text("Cancel") }
+                            TextButton(onClick = onCancelScan) { Text(stringResource(R.string.cancel)) }
                         }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -507,7 +507,7 @@ private fun HomeScreen(
                         LinearProgressIndicator(progress = { if (scanState.auditTotal > 0) (scanState.auditCompleted.toFloat() / scanState.auditTotal).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.audit_progress, scanState.auditCompleted, scanState.auditTotal), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                            TextButton(onClick = onCancelPermissionAudit) { Text("Cancel") }
+                            TextButton(onClick = onCancelPermissionAudit) { Text(stringResource(R.string.cancel)) }
                         }
                     } else if (permissionAudits.isNotEmpty()) {
                         val highRisk = permissionAudits.sumOf { it.highRiskCount }
@@ -921,8 +921,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 HistoryMetric("Threats", findingSummary.confirmedThreats.toString(), Modifier.weight(1f))
-                                HistoryMetric("No known match", findingSummary.noKnownMatch.toString(), Modifier.weight(1f))
-                                HistoryMetric("Not scanned", findingSummary.notScanned.toString(), Modifier.weight(1f))
+                                HistoryMetric(stringResource(R.string.no_known_match_metric), findingSummary.noKnownMatch.toString(), Modifier.weight(1f))
+                                HistoryMetric(stringResource(R.string.not_scanned_metric), findingSummary.notScanned.toString(), Modifier.weight(1f))
                             }
                         } else {
                             Text(
