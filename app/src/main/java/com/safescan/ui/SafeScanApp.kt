@@ -306,6 +306,8 @@ private fun HomeScreen(
     onOpenHistory: () -> Unit
 ) {
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
+    var permissionFilter by rememberSaveable { mutableStateOf("ALL") }
+    var showAllFlaggedApps by rememberSaveable { mutableStateOf(false) }
     val dashboardProgress by animateFloatAsState(
         targetValue = scanState.progress,
         animationSpec = tween(durationMillis = 420),
@@ -398,15 +400,31 @@ private fun HomeScreen(
                         val highRisk = permissionAudits.sumOf { it.highRiskCount }
                         val mediumRisk = permissionAudits.sumOf { it.mediumRiskCount }
                         val appsWithFindings = permissionAudits.filter { it.findings.isNotEmpty() }
+                            .sortedWith(compareByDescending<AppPermissionAudit> { it.highRiskCount }.thenByDescending { it.mediumRiskCount }.thenBy { it.appName.lowercase() })
                         Text("${permissionAudits.size} apps reviewed  •  $highRisk high risk  •  $mediumRisk medium risk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { showPermissionDetails = !showPermissionDetails }, modifier = Modifier.align(Alignment.Start)) {
                             Text(if (showPermissionDetails) "Hide permission details" else "Review flagged apps (${appsWithFindings.size})")
                         }
                         if (showPermissionDetails) {
-                            if (appsWithFindings.isEmpty()) {
-                                Text("No sensitive permissions were identified in the reviewed apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterChip(selected = permissionFilter == "ALL", onClick = { permissionFilter = "ALL" }, label = { Text("All") })
+                                FilterChip(selected = permissionFilter == "GRANTED", onClick = { permissionFilter = "GRANTED" }, label = { Text("Granted") })
+                                FilterChip(selected = permissionFilter == "HIGH", onClick = { permissionFilter = "HIGH" }, label = { Text("High risk") })
+                            }
+                            val visibleAudits = appsWithFindings.mapNotNull { audit ->
+                                val filtered = audit.findings.filter { finding ->
+                                    when (permissionFilter) {
+                                        "GRANTED" -> finding.granted
+                                        "HIGH" -> finding.risk.name == "HIGH"
+                                        else -> true
+                                    }
+                                }
+                                if (filtered.isEmpty()) null else audit.copy(findings = filtered)
+                            }
+                            if (visibleAudits.isEmpty()) {
+                                Text("No flagged permissions match this filter.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
-                                appsWithFindings.take(12).forEach { audit ->
+                                visibleAudits.take(if (showAllFlaggedApps) visibleAudits.size else 12).forEach { audit ->
                                     Column(
                                         modifier = Modifier.fillMaxWidth()
                                             .clip(RoundedCornerShape(14.dp))
@@ -446,8 +464,10 @@ private fun HomeScreen(
                                         }
                                     }
                                 }
-                                if (appsWithFindings.size > 12) {
-                                    Text("Showing 12 of ${appsWithFindings.size} flagged apps.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (visibleAudits.size > 12) {
+                                    TextButton(onClick = { showAllFlaggedApps = !showAllFlaggedApps }, modifier = Modifier.align(Alignment.Start)) {
+                                        Text(if (showAllFlaggedApps) "Show fewer apps" else "Show all ${visibleAudits.size} flagged apps")
+                                    }
                                 }
                             }
                         }
