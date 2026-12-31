@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# Keep the newest validation for a branch/PR and stop wasting runners on
+# superseded commits. Manual runs remain in their own concurrency group.
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
