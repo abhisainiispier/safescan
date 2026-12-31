@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
             val removed = withContext(Dispatchers.IO) {
                 runCatching { installedAppSource.getInstalledApp(packageName) == null }.getOrDefault(false)
             }
-            if (removed && findingId > 0L) {
+            if (FindingResolutionPolicy.shouldResolveAppUninstall(removed, findingId)) {
                 historyRepository.updateFindingAction(findingId, "APP_UNINSTALLED")
                 pendingUninstallPreferences.edit().clear().apply()
                 mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.app_uninstall_confirmed))
