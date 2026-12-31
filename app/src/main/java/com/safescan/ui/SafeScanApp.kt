@@ -290,7 +290,7 @@ private fun SmartScanScreen(
         }
         if (scanState.running) {
             OutlinedButton(onClick = onCancelScan, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text("CANCEL SCAN")
+                Text(stringResource(R.string.cancel_scan))
             }
         } else {
             Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
@@ -327,8 +327,8 @@ private fun HomeScreen(
     LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Device Security", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Your protection at a glance", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.device_security), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.protection_at_glance), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -395,7 +395,7 @@ private fun HomeScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.size(8.dp))
-                            Text("Automatic app protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.automatic_app_protection), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             StatusTag(if (current.state == WorkInfo.State.RUNNING) "SCANNING" else "QUEUED")
                         }
                         Text(
@@ -487,7 +487,7 @@ private fun HomeScreen(
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Protection tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.protection_tools), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 TextButton(onClick = onOpenSettings) { Text("Database") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -500,7 +500,7 @@ private fun HomeScreen(
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(" Permission audit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(" " + stringResource(R.string.permission_audit), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         TextButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning) { Text(if (scanState.auditRunning) "Running" else "Run audit") }
                     }
                     if (scanState.auditRunning) {
@@ -535,7 +535,7 @@ private fun HomeScreen(
                                 if (filtered.isEmpty()) null else audit.copy(findings = filtered)
                             }
                             if (visibleAudits.isEmpty()) {
-                                Text("No flagged permissions match this filter.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.no_flagged_permissions_match), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
                                 visibleAudits.take(if (showAllFlaggedApps) visibleAudits.size else 12).forEach { audit ->
                                     Column(
@@ -585,7 +585,7 @@ private fun HomeScreen(
                             }
                         }
                     } else {
-                        Text("Review sensitive permissions requested by visible apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.permission_audit_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -701,8 +701,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Security Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Your recent scans and detections", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.security_activity), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.recent_scans_and_detections), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -711,7 +711,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Search app, file, threat, hash or error") },
+                placeholder = { Text(stringResource(R.string.history_search_hint)) },
                 leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
                 shape = RoundedCornerShape(24.dp)
             )
@@ -739,7 +739,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Sort", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.sort), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 listOf(
                     "NEWEST" to "Newest",
                     "OLDEST" to "Oldest",
@@ -806,7 +806,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${sortedHistory.size} matching scans", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 if (query.isNotBlank() || selectedFilter != "ALL" || selectedSort != "NEWEST") {
-                    TextButton(onClick = { query = ""; selectedFilter = "ALL"; selectedSort = "NEWEST" }) { Text("Clear filters") }
+                    TextButton(onClick = { query = ""; selectedFilter = "ALL"; selectedSort = "NEWEST" }) { Text(stringResource(R.string.clear_filters)) }
                 }
             }
         }
@@ -977,7 +977,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             }
         }
         if (history.size < totalHistoryCount) {
-            item { OutlinedButton(onClick = onLoadOlder, modifier = Modifier.fillMaxWidth()) { Text("Load older scans") } }
+            item { OutlinedButton(onClick = onLoadOlder, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.load_older_scans)) } }
         }
     }
 }
@@ -1043,8 +1043,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Protection Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Manage virus definitions and scanner settings.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.protection_settings), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.manage_definitions_settings), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -1053,7 +1053,7 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.SystemSecurityUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
                         Spacer(Modifier.size(10.dp))
-                        Text("Virus Definitions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.virus_definitions), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         StatusTag(if (configured) "CONFIGURED" else "UNAVAILABLE")
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -1150,7 +1150,7 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
         item {
             Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.84f)), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("What SafeScan checks", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.what_safescan_checks), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SettingsFeature(Icons.Default.Apps, "Installed\nAPKs", Modifier.weight(1f))
                         SettingsFeature(Icons.Default.FolderOpen, "Selected\nfiles", Modifier.weight(1f))
@@ -1168,16 +1168,16 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.size(10.dp))
-                        Text("Protection Info", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.protection_info), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("Real-time protection inactive", fontWeight = FontWeight.Medium)
-                            Text("On-demand scans only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.realtime_protection_inactive), fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.on_demand_scans_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Text("Scans run locally. Updates require network access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.local_scans_network_updates), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
