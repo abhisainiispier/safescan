@@ -144,14 +144,14 @@ jobs:
           RUN_DATABASE_TESTS: ${{ steps.changes.outputs.database }}
           RUN_FILE_SCAN_TESTS: ${{ steps.changes.outputs.scan_instrumentation }}
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           force-avd-creation: true
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 900
           script: |
             set -eu
             if [ "$RUN_DATABASE_TESTS" = "true" ]; then ./gradlew :core:database:connectedDebugAndroidTest --stacktrace; fi
