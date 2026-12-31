@@ -146,6 +146,29 @@ class ScanCoordinatorFileScanTest {
 
 
     @Test
+    fun changedDocumentMetadataInvalidatesFingerprintAndRehashesFile() = runBlocking {
+        val uri = documentUri("changed")
+        val coordinator = coordinator()
+
+        coordinator.fileScan(context.contentResolver, listOf(SelectedDocument(uri, "changed.apk"))).toList()
+        val originalDigest = fingerprints.saved[uri.toString()]?.sha256
+        assertEquals(1, TestDocumentStore.openCount)
+
+        // A changed size is a reliable metadata signal that the previous digest is stale.
+        file.writeBytes("SafeScan file scan test payload with changed contents".toByteArray())
+        file.setLastModified(file.lastModified() + 5_000L)
+
+        coordinator.fileScan(context.contentResolver, listOf(SelectedDocument(uri, "changed.apk"))).toList()
+
+        val refreshed = fingerprints.saved[uri.toString()]
+        assertEquals(2, TestDocumentStore.openCount)
+        assertTrue(refreshed != null)
+        assertTrue(refreshed?.sha256 != originalDigest)
+        assertEquals(file.length(), refreshed?.sizeBytes)
+        assertEquals("COMPLETED", sessions.savedSession?.status)
+    }
+
+    @Test
     fun fingerprintReadFailureFallsBackToHashingAndCompletesScan() = runBlocking {
         fingerprints.failFind = true
         val progress = coordinator().fileScan(
