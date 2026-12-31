@@ -27,7 +27,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
         if (SignatureUpdateConfig.FEED_URL.isBlank() ||
             SignatureUpdateConfig.SIGNATURE_URL.isBlank() ||
             SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isBlank()
-        ) return@withContext failedResult()
+        ) return@withContext failedResult("Signed definition feed is not configured.")
 
         try {
             val feed = downloadHttps(SignatureUpdateConfig.FEED_URL, SignatureUpdateConfig.MAX_FEED_BYTES)
@@ -37,7 +37,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
             ).toString(Charsets.US_ASCII).trim()
 
             if (!verifier.verify(feed, detachedSignature, SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64)) {
-                return@withContext failedResult()
+                return@withContext failedResult("Downloaded definitions failed signature verification.")
             }
 
             val now = System.currentTimeMillis()
@@ -45,17 +45,21 @@ class SignatureUpdateWorker @AssistedInject constructor(
             val metadata = SignedFeedMetadata.parse(feedText)
             val state = SignatureUpdateState(applicationContext)
 
-            if (metadata.expiresAtEpochMillis <= now) return@withContext failedResult()
+            if (metadata.expiresAtEpochMillis <= now) {
+                return@withContext failedResult("The signed definition release has expired.")
+            }
             // Reject releases dated more than 24 hours ahead of the device clock.
             if (metadata.generatedAtEpochMillis > now + FUTURE_CLOCK_TOLERANCE_MS) {
-                return@withContext failedResult()
+                return@withContext failedResult("The signed definition release date is too far in the future.")
             }
             if (metadata.version <= state.lastVersion ||
                 metadata.generatedAtEpochMillis < state.lastGeneratedAt
             ) return@withContext Result.success(workDataOf(OUTPUT_STATUS to STATUS_UP_TO_DATE))
 
             val parsed = parser.parse(feedText, SignatureUpdateConfig.SOURCE_ID, metadata.generatedAtEpochMillis)
-            if (parsed.isEmpty()) return@withContext failedResult()
+            if (parsed.isEmpty()) {
+                return@withContext failedResult("The signed definition feed contains no valid signatures.")
+            }
 
             signatureDao.replaceSource(SignatureUpdateConfig.SOURCE_ID, parsed)
             state.recordSuccess(metadata.version, metadata.generatedAtEpochMillis, now)
@@ -64,7 +68,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
             throw cancelled
         } catch (_: IllegalArgumentException) {
             // Invalid metadata, signatures, or feed records are permanent failures.
-            failedResult()
+            failedResult(error.message ?: "The signed definition feed is invalid.")
         } catch (_: Exception) {
             // Network and transient storage failures can be retried by WorkManager.
             Result.retry()
@@ -108,11 +112,14 @@ class SignatureUpdateWorker @AssistedInject constructor(
         }
     }
 
-    private fun failedResult(): Result = Result.failure(workDataOf(OUTPUT_STATUS to STATUS_FAILED))
+    private fun failedResult(message: String): Result = Result.failure(
+        workDataOf(OUTPUT_STATUS to STATUS_FAILED, OUTPUT_MESSAGE to message)
+    )
 
     private companion object {
         const val OUTPUT_STATUS = "signature_update_status"
         const val OUTPUT_VERSION = "signature_update_version"
+        const val OUTPUT_MESSAGE = "signature_update_message"
         const val STATUS_UPDATED = "UPDATED"
         const val STATUS_UP_TO_DATE = "UP_TO_DATE"
         const val STATUS_FAILED = "FAILED"

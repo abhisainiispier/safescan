@@ -826,6 +826,7 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val latestUpdate = updateWork.firstOrNull()
     val resultStatus = latestUpdate?.outputData?.getString("signature_update_status")
     val resultVersion = latestUpdate?.outputData?.getLong("signature_update_version", 0L) ?: 0L
+    val resultMessage = latestUpdate?.outputData?.getString("signature_update_message")
     val updateStatus = when {
         activeUpdate?.state == WorkInfo.State.ENQUEUED && activeUpdate.runAttemptCount > 0 ->
             "Network issue — retry scheduled (attempt ${activeUpdate.runAttemptCount})"
@@ -836,7 +837,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
         latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
             "Already up to date"
         latestUpdate?.state == WorkInfo.State.SUCCEEDED -> "Update check completed"
-        latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED" -> "Update failed — feed verification or validation did not pass"
+        latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED" ->
+            resultMessage ?: "Update failed — feed verification or validation did not pass"
         latestUpdate?.state == WorkInfo.State.CANCELLED -> "Update check cancelled"
         else -> null
     }
