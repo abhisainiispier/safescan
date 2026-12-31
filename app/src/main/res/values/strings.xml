@@ -124,4 +124,18 @@
     <string name="scan_completed_detections">Scan completed — detections found</string>
     <string name="scan_completed">Scan completed</string>
 
+
+    <string name="no_known_match_filter">No known match</string>
+    <string name="not_scanned_filter">Not scanned</string>
+    <string name="cancelled_filter">Cancelled</string>
+    <string name="newest_filter">Newest</string>
+    <string name="oldest_filter">Oldest</string>
+    <string name="no_scans_status">No scans</string>
+    <string name="known_threats_status">Known threats</string>
+    <string name="no_known_matches_status">No known matches</string>
+    <string name="no_known_match_metric">No known match</string>
+    <string name="not_scanned_metric">Not scanned</string>
+    <string name="history_summary">%1$d recent scans · %2$d items checked. No known match does not guarantee an item is safe.</string>
+    <string name="scans_need_review">%1$d scan(s) need review because they were incomplete or had items that could not be checked.</string>
+    <string name="no_known_matches_recorded">No known signature matches were recorded. This is not a guarantee that the device or its files are malware-free.</string>
 </resources>
