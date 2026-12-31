@@ -549,7 +549,6 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 ScanHistorySearchPolicy.FindingSearchFields(
                     displayName = finding.displayName,
                     packageName = finding.packageName,
-                    threatName = finding.threatName,
                     reason = finding.reason,
                     sha256 = finding.sha256
                 )

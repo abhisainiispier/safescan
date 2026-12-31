@@ -5,7 +5,6 @@ internal object ScanHistorySearchPolicy {
     data class FindingSearchFields(
         val displayName: String,
         val packageName: String?,
-        val threatName: String?,
         val reason: String,
         val sha256: String?
     )
@@ -26,7 +25,6 @@ internal object ScanHistorySearchPolicy {
             listOf(
                 finding.displayName,
                 finding.packageName.orEmpty(),
-                finding.threatName.orEmpty(),
                 finding.reason,
                 finding.sha256.orEmpty()
             ).any { it.contains(term, ignoreCase = true) }

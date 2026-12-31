@@ -8,7 +8,6 @@ class ScanHistorySearchPolicyTest {
     private val finding = ScanHistorySearchPolicy.FindingSearchFields(
         displayName = "Banking sample.apk",
         packageName = "com.example.banking",
-        threatName = "Android.Trojan.Test",
         reason = "Signature matched known threat",
         sha256 = "a".repeat(64)
     )
