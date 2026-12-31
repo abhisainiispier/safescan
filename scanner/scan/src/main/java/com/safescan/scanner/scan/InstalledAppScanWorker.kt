@@ -59,7 +59,7 @@ class InstalledAppScanWorker @AssistedInject constructor(
                         scanErrors = progress.errors
                         setProgress(
                             progressData(
-                                phase = if (hadScanErrors) "COMPLETED_WITH_ERRORS" else "COMPLETED",
+                                phase = if (scanErrors > 0) "COMPLETED_WITH_ERRORS" else "COMPLETED",
                                 completed = progress.scanned,
                                 total = progress.scanned,
                                 errors = progress.errors,
@@ -82,6 +82,17 @@ class InstalledAppScanWorker @AssistedInject constructor(
             publishRetryProgress(packageName, error)
             Result.retry()
         }
+    }
+
+    private suspend fun publishRetryProgress(packageName: String, error: Exception) {
+        setProgress(
+            Data.Builder()
+                .putString(KEY_PROGRESS_PHASE, "RETRY_PENDING")
+                .putString(KEY_RESULT_PACKAGE_NAME, packageName)
+                .putString(KEY_RESULT_ERROR_TYPE, error.javaClass.simpleName)
+                .putInt("scan_retry_attempt", runAttemptCount + 1)
+                .build()
+        )
     }
 
     companion object {
@@ -108,20 +119,6 @@ class InstalledAppScanWorker @AssistedInject constructor(
             .putString(KEY_RESULT_PACKAGE_NAME, packageName)
             .putInt(KEY_PROGRESS_ERRORS, errors)
             .build()
-
-        private suspend fun InstalledAppScanWorker.publishRetryProgress(
-            packageName: String,
-            error: Exception
-        ) {
-            setProgress(
-                Data.Builder()
-                    .putString(KEY_PROGRESS_PHASE, "RETRY_PENDING")
-                    .putString(KEY_RESULT_PACKAGE_NAME, packageName)
-                    .putString(KEY_RESULT_ERROR_TYPE, error.javaClass.simpleName)
-                    .putInt("scan_retry_attempt", runAttemptCount + 1)
-                    .build()
-            )
-        }
 
         private fun progressData(
             phase: String,
