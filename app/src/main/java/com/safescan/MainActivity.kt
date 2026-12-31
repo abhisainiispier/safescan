@@ -139,10 +139,15 @@ class MainActivity : ComponentActivity() {
                     }.getOrDefault(false)
                 }
             }
-            if (reusable.isNotEmpty()) startSelectedFileScan(reusable)
-            else {
+            // Reuse the saved selection only when every previously selected URI is
+            // still readable. Scanning a partial subset would silently skip revoked files.
+            if (reusable.size == uris.size) {
+                startSelectedFileScan(reusable)
+            } else {
                 folderPreferences.edit().remove("last_file_uris").apply()
-                showFileScanMessage("Saved file access is no longer available. Please select the files again.")
+                showFileScanMessage(
+                    "One or more saved files are no longer accessible. Select the files again so every chosen file can be scanned."
+                )
                 filePicker.launch(arrayOf("*/*"))
             }
         }
