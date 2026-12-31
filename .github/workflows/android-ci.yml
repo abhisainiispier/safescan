@@ -53,6 +53,7 @@ jobs:
 
             if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
               android=true
+              build_apk=true
               database=true
               feed=true
               release=true
@@ -75,8 +76,6 @@ jobs:
                   core/database/*)
                     database=true
                     ;;
-                  scanner/scan/src/androidTest/*|scanner/scan/build.gradle.kts)
-                    ;;
                 esac
                 case "$file" in
                   scripts/*|public/*|.github/workflows/signature-feed.yml)
@@ -84,7 +83,7 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  app/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  app/src/main/*|app/build.gradle.kts|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     release=true
                     ;;
                 esac
