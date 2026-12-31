@@ -92,9 +92,23 @@ class SignatureUpdateWorker @AssistedInject constructor(
         } catch (error: IllegalArgumentException) {
             // Invalid metadata, signatures, or feed records are permanent failures.
             failedResult(error.message ?: "The signed definition feed is invalid.")
-        } catch (_: Exception) {
-            // Network and transient storage failures can be retried by WorkManager.
-            Result.retry()
+        } catch (error: Exception) {
+            // Bound transient retries so a broken endpoint or persistent storage issue
+            // cannot leave the update permanently cycling in the background.
+            if (SignatureUpdateRetryPolicy.shouldRetry(runAttemptCount)) {
+                setProgress(
+                    workDataOf(
+                        PROGRESS_PHASE to "Temporary update error — retry scheduled",
+                        OUTPUT_MESSAGE to (error.message ?: "Temporary network or storage error.")
+                    )
+                )
+                Result.retry()
+            } else {
+                failedResult(
+                    "Update stopped after $MAX_RUN_ATTEMPTS attempts: " +
+                        (error.message ?: "temporary network or storage error.")
+                )
+            }
         }
     }
 
@@ -148,6 +162,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
         const val STATUS_UPDATED = "UPDATED"
         const val STATUS_UP_TO_DATE = "UP_TO_DATE"
         const val STATUS_FAILED = "FAILED"
+        const val MAX_RUN_ATTEMPTS = 5
         const val FUTURE_CLOCK_TOLERANCE_MS = 24 * 60 * 60 * 1000L
     }
 }
