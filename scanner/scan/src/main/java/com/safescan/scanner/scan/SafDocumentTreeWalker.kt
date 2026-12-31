@@ -6,9 +6,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import java.util.ArrayDeque
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
@@ -79,6 +79,9 @@ class SafDocumentTreeWalker @Inject constructor() {
                 }
             }
         }
+        // Do not report a successful enumeration if cancellation arrived as the
+        // final provider query was completing or the traversal reached its limit.
+        coroutineContext.ensureActive()
         return results
     }
 
