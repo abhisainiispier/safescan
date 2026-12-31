@@ -189,12 +189,14 @@ class MainActivity : ComponentActivity() {
                 try {
                     contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
-                } catch (error: SecurityException) {
+                } catch (_: SecurityException) {
+                    // A provider may grant temporary access without allowing persistence.
+                    // Continue this scan using the current activity-result grant.
                     folderPreferences.edit().remove("last_folder_uri").apply()
-                    val message = "Folder access could not be saved. Please select the folder again."
-                    mutableScanState.value = DashboardScanState(title = "Folder access required", message = message)
-                    showFileScanMessage(message)
-                    return@launch
+                } catch (_: IllegalArgumentException) {
+                    // Some document providers do not support persistable tree grants.
+                    // The current picker grant can still be used for this scan.
+                    folderPreferences.edit().remove("last_folder_uri").apply()
                 }
                 val documents = withContext(Dispatchers.IO) {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
