@@ -52,9 +52,20 @@ class SignatureUpdateWorker @AssistedInject constructor(
             if (metadata.generatedAtEpochMillis > now + FUTURE_CLOCK_TOLERANCE_MS) {
                 return@withContext failedResult("The signed definition release date is too far in the future.")
             }
-            if (metadata.version <= state.lastVersion ||
-                metadata.generatedAtEpochMillis < state.lastGeneratedAt
-            ) return@withContext Result.success(workDataOf(OUTPUT_STATUS to STATUS_UP_TO_DATE))
+            when (
+                SignatureReleasePolicy.evaluate(
+                    candidateVersion = metadata.version,
+                    candidateGeneratedAt = metadata.generatedAtEpochMillis,
+                    installedVersion = state.lastVersion,
+                    installedGeneratedAt = state.lastGeneratedAt
+                )
+            ) {
+                SignatureReleaseDecision.UP_TO_DATE ->
+                    return@withContext Result.success(workDataOf(OUTPUT_STATUS to STATUS_UP_TO_DATE))
+                SignatureReleaseDecision.REJECT_GENERATION_ROLLBACK ->
+                    return@withContext failedResult("The newer feed version has an older generation timestamp. Update rejected.")
+                SignatureReleaseDecision.ACCEPT -> Unit
+            }
 
             val parsed = parser.parse(feedText, SignatureUpdateConfig.SOURCE_ID, metadata.generatedAtEpochMillis)
             if (parsed.isEmpty()) {
@@ -66,7 +77,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
             Result.success(workDataOf(OUTPUT_STATUS to STATUS_UPDATED, OUTPUT_VERSION to metadata.version))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (_: IllegalArgumentException) {
+        } catch (error: IllegalArgumentException) {
             // Invalid metadata, signatures, or feed records are permanent failures.
             failedResult(error.message ?: "The signed definition feed is invalid.")
         } catch (_: Exception) {

@@ -831,6 +831,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
         activeUpdate?.state == WorkInfo.State.ENQUEUED && activeUpdate.runAttemptCount > 0 ->
             "Network issue — retry scheduled (attempt ${activeUpdate.runAttemptCount})"
         activeUpdate?.state == WorkInfo.State.ENQUEUED -> "Update queued — waiting for network"
+        activeUpdate?.state == WorkInfo.State.RUNNING && activeUpdate.runAttemptCount > 0 ->
+            "Retrying update after a temporary network or storage issue (attempt ${activeUpdate.runAttemptCount})"
         activeUpdate?.state == WorkInfo.State.RUNNING -> "Checking and verifying signed definitions…"
         latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
             "Definitions updated to v$resultVersion"
