@@ -250,7 +250,7 @@ class MainActivity : ComponentActivity() {
                 // Persist a multi-file selection only when every selected URI has
                 // a durable grant. Saving only the durable subset would cause later
                 // scans to omit files that had temporary grants in this session.
-                if (persistedUris.size == uris.size) {
+                if (SavedDocumentSelectionPolicy.canReuse(uris.map { it.toString() }.toSet(), persistedUris)) {
                     folderPreferences.edit().putStringSet("last_file_uris", persistedUris).apply()
                 } else {
                     folderPreferences.edit().remove("last_file_uris").apply()
