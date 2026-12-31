@@ -110,7 +110,6 @@ data class DashboardScanState(
 fun SafeScanApp(
     historyRepository: ScanHistoryRepository,
     scanState: DashboardScanState,
-    automaticScanWork: List<WorkInfo>,
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
     onCancelScan: () -> Unit,
@@ -302,6 +301,7 @@ private fun SmartScanScreen(
 private fun HomeScreen(
     contentPadding: PaddingValues,
     scanState: DashboardScanState,
+    automaticScanWork: List<WorkInfo>,
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
     onCancelScan: () -> Unit,
