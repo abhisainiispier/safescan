@@ -151,8 +151,8 @@ jobs:
         if: steps.changes.outputs.android == 'true'
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Compile File Scan instrumentation tests
-        if: steps.changes.outputs.scan_instrumentation == 'true'
+      - name: Compile Android instrumentation tests
+        if: steps.changes.outputs.scan_instrumentation == 'true' || steps.changes.outputs.android == 'true'
         run: ./gradlew :scanner:scan:compileDebugAndroidTestKotlin --stacktrace
 
       - name: Assemble debug APK
