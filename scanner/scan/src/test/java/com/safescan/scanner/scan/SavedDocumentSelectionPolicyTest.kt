@@ -30,4 +30,14 @@ class SavedDocumentSelectionPolicyTest {
     fun rejectsEmptySavedSelection() {
         assertFalse(SavedDocumentSelectionPolicy.canReuse(emptySet(), emptySet()))
     }
+
+    @Test
+    fun rejectsBlankSavedUriEvenWhenBlankValueAppearsReadable() {
+        assertFalse(
+            SavedDocumentSelectionPolicy.canReuse(
+                setOf("content://provider/file/1", " "),
+                setOf("content://provider/file/1", " ")
+            )
+        )
+    }
 }
