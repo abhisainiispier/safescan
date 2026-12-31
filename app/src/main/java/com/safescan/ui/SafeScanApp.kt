@@ -349,10 +349,10 @@ private fun HomeScreen(
                             Text(
                                 when {
                                     scanState.running -> scanState.title
-                                    !scanState.hasScanResult -> (scanState.message ?: "Run Quick Scan to check visible apps")
-                                    scanState.detections > 0 -> "${scanState.detections} known threat(s) detected"
-                                    scanState.errors > 0 -> "${scanState.errors} item(s) could not be fully checked"
-                                    else -> "No known matches were found. This does not guarantee every file is safe."
+                                    !scanState.hasScanResult -> (scanState.message ?: stringResource(R.string.run_quick_scan_hint))
+                                    scanState.detections > 0 -> stringResource(R.string.known_threats_detected, scanState.detections)
+                                    scanState.errors > 0 -> stringResource(R.string.items_not_fully_checked, scanState.errors)
+                                    else -> stringResource(R.string.no_known_matches_safety_note)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -367,8 +367,8 @@ private fun HomeScreen(
                         }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricPill("Threats", if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
-                            MetricPill("Review", if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
+                            MetricPill(stringResource(R.string.threats), if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
+                            MetricPill(stringResource(R.string.review), if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
                         }
                         Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
                             Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
@@ -399,8 +399,8 @@ private fun HomeScreen(
                             StatusTag(if (current.state == WorkInfo.State.RUNNING) "SCANNING" else "QUEUED")
                         }
                         Text(
-                            if (activeAutomaticScans.size == 1) "Checking an app installed or updated on your device"
-                            else "Checking ${activeAutomaticScans.size} apps installed or updated on your device",
+                            if (activeAutomaticScans.size == 1) stringResource(R.string.checking_one_new_app)
+                            else stringResource(R.string.checking_multiple_new_apps, activeAutomaticScans.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -456,7 +456,7 @@ private fun HomeScreen(
                             )
                             Spacer(Modifier.size(8.dp))
                             Text(
-                                "Automatic app check",
+                                stringResource(R.string.automatic_app_check),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
@@ -471,9 +471,9 @@ private fun HomeScreen(
                         }
                         Text(
                             when {
-                                completed -> "The installed app was checked successfully."
-                                skipped -> "The app was no longer installed when its check started."
-                                else -> "The app check finished with $resultErrors error(s). Review scan history for details."
+                                completed -> stringResource(R.string.installed_app_checked)
+                                skipped -> stringResource(R.string.app_no_longer_installed)
+                                else -> stringResource(R.string.app_check_errors, resultErrors)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -491,8 +491,8 @@ private fun HomeScreen(
                 TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.database)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File scanner", "Files and folders", onFolderScan, !scanState.running)
-                ActionCard(Modifier.weight(1f), Icons.Default.ManageSearch, "Select files", "Choose files to scan", onIndividualFileScan, !scanState.running)
+                ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, stringResource(R.string.file_scanner_title), stringResource(R.string.files_and_folders), onFolderScan, !scanState.running)
+                ActionCard(Modifier.weight(1f), Icons.Default.ManageSearch, stringResource(R.string.select_files), stringResource(R.string.choose_files_to_scan), onIndividualFileScan, !scanState.running)
             }
         }
         item {
@@ -590,7 +590,7 @@ private fun HomeScreen(
                 }
             }
         }
-        item { ActionCard(Modifier.fillMaxWidth(), Icons.Default.History, "Scan History", "View previous scan results", onOpenHistory, true) }
+        item { ActionCard(Modifier.fillMaxWidth(), Icons.Default.History, stringResource(R.string.scan_history_title), stringResource(R.string.view_previous_scan_results), onOpenHistory, true) }
     }
 }
 
@@ -634,7 +634,7 @@ private fun ActionCard(
             }
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (enabled) "Open  ›" else "Unavailable", style = MaterialTheme.typography.labelMedium,
+            Text(stringResource(if (enabled) R.string.open_action else R.string.unavailable_action), style = MaterialTheme.typography.labelMedium,
                 color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold)
         }
@@ -881,10 +881,10 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
                                 when (entry.session.scanType.uppercase()) {
-                                    "QUICK" -> "Quick Scan"
-                                    "APP" -> "App Scan"
-                                    "FILE" -> "File Scan"
-                                    "FOLDER" -> "Folder Scan"
+                                    "QUICK" -> stringResource(R.string.quick_scan_type)
+                                    "APP" -> stringResource(R.string.app_scan_type)
+                                    "FILE" -> stringResource(R.string.file_scan_type)
+                                    "FOLDER" -> stringResource(R.string.folder_scan_type)
                                     else -> entry.session.scanType.replace('_', ' ').lowercase()
                                         .replaceFirstChar { it.uppercase() }
                                 },
@@ -920,13 +920,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                HistoryMetric("Threats", findingSummary.confirmedThreats.toString(), Modifier.weight(1f))
+                                HistoryMetric(stringResource(R.string.threats), findingSummary.confirmedThreats.toString(), Modifier.weight(1f))
                                 HistoryMetric(stringResource(R.string.no_known_match_metric), findingSummary.noKnownMatch.toString(), Modifier.weight(1f))
                                 HistoryMetric(stringResource(R.string.not_scanned_metric), findingSummary.notScanned.toString(), Modifier.weight(1f))
                             }
                         } else {
                             Text(
-                                "No item-level findings were saved for this scan.",
+                                stringResource(R.string.no_item_findings_saved),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -940,8 +940,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                     }
                                     Text(
                                         when (finding.riskLevel.uppercase()) {
-                                            "MALICIOUS" -> "Confirmed signature match"
-                                            "NOT_SCANNED" -> "Not fully checked — this item has no safe/clean verdict."
+                                            "MALICIOUS" -> stringResource(R.string.confirmed_signature_match)
+                                            "NOT_SCANNED" -> stringResource(R.string.not_fully_checked_verdict)
                                             else -> finding.itemType.replace('_', ' ')
                                         },
                                         style = MaterialTheme.typography.labelSmall,
@@ -950,7 +950,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                     Text(finding.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (finding.riskLevel.equals("NOT_SCANNED", ignoreCase = true)) {
                                         Text(
-                                            "Suggested next step: ${ScanFindingGuidance.forReason(finding.reason)}",
+                                            stringResource(R.string.suggested_next_step, ScanFindingGuidance.forReason(finding.reason)),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.tertiary
                                         )
@@ -1022,19 +1022,19 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val progressMessage = activeUpdate?.progress?.getString("signature_update_phase")
     val updateStatus = when {
         activeUpdate?.state == WorkInfo.State.ENQUEUED && activeUpdate.runAttemptCount > 0 ->
-            "Network issue — retry scheduled (attempt ${activeUpdate.runAttemptCount})"
-        activeUpdate?.state == WorkInfo.State.ENQUEUED -> "Update queued — waiting for network"
+            stringResource(R.string.update_network_retry, activeUpdate.runAttemptCount)
+        activeUpdate?.state == WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued_waiting_network)
         activeUpdate?.state == WorkInfo.State.RUNNING && activeUpdate.runAttemptCount > 0 ->
-            "Retrying update after a temporary network or storage issue (attempt ${activeUpdate.runAttemptCount})"
-        activeUpdate?.state == WorkInfo.State.RUNNING -> "Checking and verifying signed definitions…"
+            stringResource(R.string.update_retrying, activeUpdate.runAttemptCount)
+        activeUpdate?.state == WorkInfo.State.RUNNING -> stringResource(R.string.checking_signed_definitions)
         latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
-            "Definitions updated to v$resultVersion"
+            stringResource(R.string.definitions_updated, resultVersion)
         latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
-            "Already up to date"
-        latestUpdate?.state == WorkInfo.State.SUCCEEDED -> "Update check completed"
+            stringResource(R.string.already_up_to_date)
+        latestUpdate?.state == WorkInfo.State.SUCCEEDED -> stringResource(R.string.update_check_completed)
         latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED" ->
-            resultMessage ?: "Update failed — feed verification or validation did not pass"
-        latestUpdate?.state == WorkInfo.State.CANCELLED -> "Update check cancelled"
+            resultMessage ?: stringResource(R.string.update_failed_validation)
+        latestUpdate?.state == WorkInfo.State.CANCELLED -> stringResource(R.string.update_check_cancelled)
         else -> null
     }
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
@@ -1074,7 +1074,7 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                                 SignatureFreshnessPolicy.Freshness.FRESH -> stringResource(R.string.definition_feed_recent)
                                 SignatureFreshnessPolicy.Freshness.AGING -> stringResource(R.string.definition_feed_aging)
                                 SignatureFreshnessPolicy.Freshness.STALE -> stringResource(R.string.definition_feed_stale)
-                                SignatureFreshnessPolicy.Freshness.INVALID -> "Definition timestamp is invalid — update required"
+                                SignatureFreshnessPolicy.Freshness.INVALID -> stringResource(R.string.definition_timestamp_invalid)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = when (freshness) {
@@ -1191,19 +1191,20 @@ private fun SettingsFeature(icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
 }
 
+@Composable
 private fun scanStatusDescription(status: String, detections: Int, scannedItems: Int): String =
     when (status.uppercase()) {
-        "RUNNING" -> "Scan is still in progress."
+        "RUNNING" -> stringResource(R.string.scan_still_in_progress)
         "COMPLETED" -> if (detections > 0) {
-            "$detections known threat match(es) found."
+            stringResource(R.string.known_threat_matches_found, detections)
         } else {
-            "No known signature matches were found in $scannedItems checked item(s). This does not guarantee every file is safe."
+            stringResource(R.string.no_signature_matches_count, scannedItems)
         }
-        "COMPLETED_WITH_ERRORS" -> "Scan finished, but some items could not be checked. Review the findings and error details."
-        "CANCELLED" -> "Scan was cancelled before all items were checked."
-        "FAILED", "ERROR" -> "Scan did not finish. Check the error details before relying on this result."
-        "NOT_SCANNED" -> "Some items were not scanned and need review."
-        else -> "Scan status: ${status.replace('_', ' ').lowercase()}."
+        "COMPLETED_WITH_ERRORS" -> stringResource(R.string.scan_finished_with_errors)
+        "CANCELLED" -> stringResource(R.string.scan_was_cancelled)
+        "FAILED", "ERROR" -> stringResource(R.string.scan_did_not_finish)
+        "NOT_SCANNED" -> stringResource(R.string.some_items_not_scanned)
+        else -> stringResource(R.string.scan_status_format, status.replace('_', ' ').lowercase())
     }
 
 private fun formatTimestamp(epochMillis: Long): String =
