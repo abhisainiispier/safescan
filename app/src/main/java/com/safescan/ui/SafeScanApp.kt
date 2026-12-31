@@ -505,7 +505,7 @@ private fun HomeScreen(
                     if (scanState.auditRunning) {
                         LinearProgressIndicator(progress = { if (scanState.auditTotal > 0) (scanState.auditCompleted.toFloat() / scanState.auditTotal).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("\${scanState.auditCompleted}/\${scanState.auditTotal} apps reviewed", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text("${scanState.auditCompleted}/${scanState.auditTotal} apps reviewed", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             TextButton(onClick = onCancelPermissionAudit) { Text("Cancel") }
                         }
                     } else if (permissionAudits.isNotEmpty()) {
