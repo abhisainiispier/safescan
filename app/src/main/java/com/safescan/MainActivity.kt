@@ -325,7 +325,11 @@ class MainActivity : ComponentActivity() {
                             )
                             persistedUris += uri.toString()
                         } catch (_: SecurityException) {
-                            // Temporary provider grants remain usable for this scan only.
+                            // Retain durable read access when the provider did not grant write access.
+                            runCatching {
+                                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                persistedUris += uri.toString()
+                            }
                         } catch (_: IllegalArgumentException) {
                             // Some providers do not support persisting this document grant.
                         }

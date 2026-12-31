@@ -41,8 +41,7 @@ class ScanCoordinator @Inject constructor(
 
     fun fileScan(
         contentResolver: ContentResolver,
-        documents: List<SelectedDocument>,
-        preScanWarnings: List<String> = emptyList()
+        documents: List<SelectedDocument>
     ): Flow<ScanProgress> = flow {
         detectionEngine.ensureDefinitionsReady()
         val scanId = UUID.randomUUID().toString()
@@ -52,7 +51,7 @@ class ScanCoordinator @Inject constructor(
         )
         var scanned = 0
         var detections = 0
-        var errors = preScanWarnings.size
+        var errors = 0
 
         try {
         emit(ScanProgress.Started(scanId, documents.size))
@@ -346,10 +345,7 @@ class ScanCoordinator @Inject constructor(
                 status = if (errors == 0) "COMPLETED" else "COMPLETED_WITH_ERRORS",
                 scannedItemCount = scanned,
                 detectionCount = detections,
-                errorMessage = buildList {
-                    if (errors > 0) add("$errors item(s) or folder traversal warning(s) need attention")
-                    addAll(preScanWarnings)
-                }.takeIf { it.isNotEmpty() }?.joinToString(" ")
+                errorMessage = if (errors > 0) "$errors item(s) could not be fully scanned" else null
             )
         )
     }
