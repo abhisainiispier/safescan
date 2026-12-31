@@ -42,4 +42,15 @@
     <string name="history_time_and_duration">%1$s · Duration: %2$s</string>
     <string name="scan_items_and_threats">%1$d items checked · %2$d threats found</string>
     <string name="action_taken">Action: %1$s</string>
+    <string name="quick_scan_in_progress">Quick Scan in progress</string>
+    <string name="no_visible_apps_found">No visible apps found</string>
+    <string name="scan_could_not_start">Scan could not start</string>
+    <string name="unexpected_scan_error">Unexpected scan error</string>
+    <string name="folder_scan_in_progress">Folder scan in progress</string>
+    <string name="no_files_found">No files found</string>
+    <string name="file_scan_could_not_start">File scan could not start</string>
+    <string name="selected_file_scan_in_progress">Selected file scan in progress</string>
+    <string name="no_files_selected">No files selected</string>
+    <string name="scan_cancelled">Scan cancelled</string>
+    <string name="stopping_scan">Stopping scan</string>
 </resources>
