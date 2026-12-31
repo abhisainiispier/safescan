@@ -223,4 +223,6 @@
     <string name="history_sort_oldest">Sort oldest first</string>
     <string name="history_sort_newest">Sort newest first</string>
     <string name="scan_queued">Scan queued</string>
+    <string name="scan_blocked_definitions_title">Scanning is paused</string>
+    <string name="scan_blocked_definitions_message">SafeScan needs a non-empty, recent signed virus definition database before it can check files or apps. Update definitions and try again.</string>
 </resources>
