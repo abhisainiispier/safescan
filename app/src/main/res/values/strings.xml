@@ -225,7 +225,4 @@
     <string name="scan_queued">Scan queued</string>
     <string name="scan_blocked_definitions_title">Scanning is paused</string>
     <string name="scan_blocked_definitions_message">SafeScan needs a non-empty, recent signed virus definition database before it can check files or apps. Update definitions and try again.</string>
-    <string name="app_uninstall_pending">Waiting for Android to confirm the uninstall. The finding will remain open until the app is gone.</string>
-    <string name="app_uninstall_confirmed">App removal confirmed. Finding resolved.</string>
-    <string name="app_uninstall_not_confirmed">App is still installed or removal could not be verified. You can try again.</string>
 </resources>

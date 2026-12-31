@@ -8,8 +8,6 @@
     <!-- SafeScan's core antivirus and permission-audit features require visibility
          of installed packages so they can inspect apps beyond launcher-visible apps. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
-    <!-- Enables Android's user-confirmed uninstall screen; does not grant silent removal. -->
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <queries>
         <intent>

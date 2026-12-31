@@ -267,15 +267,19 @@ class MainActivity : ComponentActivity() {
             try {
                 stopPermissionAudit()
                 try {
-                    contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    contentResolver.takePersistableUriPermission(
+                        treeUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
                     folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
                 } catch (_: SecurityException) {
-                    // A provider may grant temporary access without allowing persistence.
-                    // Continue this scan using the current activity-result grant.
-                    folderPreferences.edit().remove("last_folder_uri").apply()
+                    // Fall back to durable read-only access when write access is not granted.
+                    runCatching {
+                        contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
+                    }.onFailure { folderPreferences.edit().remove("last_folder_uri").apply() }
                 } catch (_: IllegalArgumentException) {
-                    // Some document providers do not support persistable tree grants.
-                    // The current picker grant can still be used for this scan.
+                    // The provider did not grant a persistable permission.
                     folderPreferences.edit().remove("last_folder_uri").apply()
                 }
                 val documents = withContext(Dispatchers.IO) {
@@ -308,7 +312,10 @@ class MainActivity : ComponentActivity() {
                 val documents = withContext(Dispatchers.IO) {
                     uris.map { uri ->
                         try {
-                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            )
                             persistedUris += uri.toString()
                         } catch (_: SecurityException) {
                             // Temporary provider grants remain usable for this scan only.
@@ -375,10 +382,13 @@ class MainActivity : ComponentActivity() {
                     val deleted = withContext(Dispatchers.IO) {
                         threatActionHandler.deleteSelectedDocument(Uri.parse(rawUri))
                     }
-                    historyRepository.updateFindingAction(finding.findingId, if (deleted) "FILE_DELETED" else "DELETE_NOT_COMPLETED")
-                    mutableScanState.value = mutableScanState.value.copy(
-                        message = if (deleted) getString(R.string.file_deletion_accepted) else getString(R.string.file_deletion_not_completed)
-                    )
+                    if (deleted) {
+                        historyRepository.updateFindingAction(finding.findingId, "FILE_DELETED")
+                        mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.file_deletion_accepted))
+                    } else {
+                        // Keep the finding unresolved so its action remains available.
+                        mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.file_deletion_not_completed))
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
