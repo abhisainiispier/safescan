@@ -144,6 +144,38 @@ class ScanCoordinatorFileScanTest {
         assertTrue(sessions.sessions.all { it.status == "COMPLETED" })
     }
 
+
+    @Test
+    fun fingerprintReadFailureFallsBackToHashingAndCompletesScan() = runBlocking {
+        fingerprints.failFind = true
+        val progress = coordinator().fileScan(
+            context.contentResolver,
+            listOf(SelectedDocument(documentUri("cache-read-failure"), "cache-read-failure.apk"))
+        ).toList()
+
+        val finished = progress.last() as ScanProgress.Finished
+        assertEquals(1, TestDocumentStore.openCount)
+        assertEquals(1, finished.scanned)
+        assertEquals(0, finished.errors)
+        assertEquals("COMPLETED", sessions.savedSession?.status)
+    }
+
+    @Test
+    fun fingerprintWriteFailureDoesNotFailCompletedScan() = runBlocking {
+        fingerprints.failSave = true
+        val progress = coordinator().fileScan(
+            context.contentResolver,
+            listOf(SelectedDocument(documentUri("cache-write-failure"), "cache-write-failure.apk"))
+        ).toList()
+
+        val finished = progress.last() as ScanProgress.Finished
+        assertEquals(1, TestDocumentStore.openCount)
+        assertEquals(1, finished.scanned)
+        assertEquals(0, finished.errors)
+        assertEquals("COMPLETED", sessions.savedSession?.status)
+        assertTrue(findings.savedFindings.isEmpty())
+    }
+
     private fun coordinator(
         lookup: SignatureLookup = object : SignatureLookup {
             override suspend fun find(sha256: String) = null
@@ -198,10 +230,16 @@ class ScanCoordinatorFileScanTest {
 
     private class RecordingFileFingerprintDao : FileFingerprintDao {
         val saved = mutableMapOf<String, FileFingerprintEntity>()
+        var failFind = false
+        var failSave = false
         override suspend fun save(fingerprint: FileFingerprintEntity) {
+            check(!failSave) { "Simulated fingerprint cache write failure" }
             saved[fingerprint.documentUri] = fingerprint
         }
-        override suspend fun find(documentUri: String): FileFingerprintEntity? = saved[documentUri]
+        override suspend fun find(documentUri: String): FileFingerprintEntity? {
+            check(!failFind) { "Simulated fingerprint cache read failure" }
+            return saved[documentUri]
+        }
         override fun observeAll(): Flow<List<FileFingerprintEntity>> = emptyFlow()
         override suspend fun delete(documentUri: String) { saved.remove(documentUri) }
         override suspend fun clear() { saved.clear() }
