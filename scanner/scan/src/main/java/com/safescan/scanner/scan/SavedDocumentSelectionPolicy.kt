@@ -9,5 +9,7 @@ package com.safescan.scanner.scan
  */
 object SavedDocumentSelectionPolicy {
     fun canReuse(savedUris: Set<String>, readableUris: Set<String>): Boolean =
-        savedUris.isNotEmpty() && readableUris.containsAll(savedUris)
+        savedUris.isNotEmpty() &&
+            savedUris.all { it.isNotBlank() } &&
+            readableUris.containsAll(savedUris)
 }
