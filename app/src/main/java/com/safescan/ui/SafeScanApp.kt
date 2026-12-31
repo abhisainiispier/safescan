@@ -540,8 +540,22 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             hasError = !entry.session.errorMessage.isNullOrBlank(),
             findingRiskLevels = entry.findings.map { it.riskLevel }
         )
-        val searchText = listOf(entry.session.scanType, entry.session.status, entry.session.errorMessage.orEmpty(), entry.findings.joinToString(" ") { it.displayName + " " + it.reason }).joinToString(" ").lowercase()
-        matchesFilter && (query.isBlank() || searchText.contains(query.trim().lowercase()))
+        val matchesSearch = ScanHistorySearchPolicy.matches(
+            query = query,
+            scanType = entry.session.scanType,
+            status = entry.session.status,
+            errorMessage = entry.session.errorMessage,
+            findings = entry.findings.map { finding ->
+                ScanHistorySearchPolicy.FindingSearchFields(
+                    displayName = finding.displayName,
+                    packageName = finding.packageName,
+                    threatName = finding.threatName,
+                    reason = finding.reason,
+                    sha256 = finding.sha256
+                )
+            }
+        )
+        matchesFilter && matchesSearch
     }
     val checkedTotal = history.sumOf { it.session.scannedItemCount }
     val verdictSummary = ScanHistoryVerdictSummary.from(
@@ -572,7 +586,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Search scans or findings") },
+                placeholder = { Text("Search app, file, threat, hash or error") },
                 leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
                 shape = RoundedCornerShape(24.dp)
             )
