@@ -129,6 +129,61 @@ class ScanCoordinatorFileScanTest {
     }
 
     @Test
+    fun unreadableDocumentDoesNotPreventFollowingDocumentsFromBeingScanned() = runBlocking {
+        TestDocumentStore.unreadableIds += "unreadable-first"
+
+        val progress = coordinator().fileScan(
+            context.contentResolver,
+            listOf(
+                SelectedDocument(documentUri("unreadable-first"), "locked.pdf"),
+                SelectedDocument(documentUri("readable-second"), "readable.apk")
+            )
+        ).toList()
+
+        val items = progress.filterIsInstance<ScanProgress.ItemCompleted>()
+        val finished = progress.last() as ScanProgress.Finished
+
+        assertEquals(2, items.size)
+        assertEquals(ScanRisk.NOT_SCANNED, items[0].risk)
+        assertEquals(ScanRisk.NO_KNOWN_MATCH, items[1].risk)
+        assertEquals("readable.apk", items[1].name)
+        assertEquals(2, finished.scanned)
+        assertEquals(0, finished.detections)
+        assertEquals(1, finished.errors)
+        assertEquals("COMPLETED_WITH_ERRORS", sessions.savedSession?.status)
+        assertEquals(2, sessions.savedSession?.scannedItemCount)
+        assertEquals(1, findings.savedFindings.count { it.riskLevel == "NOT_SCANNED" })
+        assertEquals(1, TestDocumentStore.openCount)
+    }
+
+    @Test
+    fun signatureLookupFailureMarksOnlyAffectedDocumentNotScanned() = runBlocking {
+        val progress = coordinator(object : SignatureLookup {
+            override suspend fun find(sha256: String): ThreatMatch? {
+                throw IllegalStateException("signature lookup unavailable")
+            }
+        }).fileScan(
+            context.contentResolver,
+            listOf(
+                SelectedDocument(documentUri("lookup-failure"), "lookup-failure.apk"),
+                SelectedDocument(documentUri("normal-after-failure"), "normal-after-failure.apk")
+            )
+        ).toList()
+
+        val items = progress.filterIsInstance<ScanProgress.ItemCompleted>()
+        val finished = progress.last() as ScanProgress.Finished
+
+        assertEquals(2, items.size)
+        assertEquals(ScanRisk.NOT_SCANNED, items[0].risk)
+        assertEquals(ScanRisk.NOT_SCANNED, items[1].risk)
+        assertEquals(2, finished.scanned)
+        assertEquals(2, finished.errors)
+        assertEquals("COMPLETED_WITH_ERRORS", sessions.savedSession?.status)
+        assertEquals(2, findings.savedFindings.count { it.riskLevel == "NOT_SCANNED" })
+        assertTrue(findings.savedFindings.all { it.reason.contains("IllegalStateException") })
+    }
+
+    @Test
     fun reusesFingerprintForUnchangedDocumentWithoutOpeningItAgain() = runBlocking {
         val uri = documentUri("cached")
         val coordinator = coordinator()
