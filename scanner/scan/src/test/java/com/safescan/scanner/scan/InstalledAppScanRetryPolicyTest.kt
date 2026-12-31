@@ -14,6 +14,11 @@ class InstalledAppScanRetryPolicyTest {
     }
 
     @Test
+    fun rejectsInvalidNegativeAttemptCount() {
+        assertFalse(InstalledAppScanRetryPolicy.shouldRetry(-1))
+    }
+
+    @Test
     fun stopsRetryingAfterFiveRetries() {
         assertFalse(InstalledAppScanRetryPolicy.shouldRetry(6))
         assertFalse(InstalledAppScanRetryPolicy.shouldRetry(7))

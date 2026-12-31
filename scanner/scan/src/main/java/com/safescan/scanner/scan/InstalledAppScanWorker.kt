@@ -59,5 +59,5 @@ internal object InstalledAppScanRetryPolicy {
     private const val MAX_RETRIES = 5
 
     fun shouldRetry(runAttemptCount: Int): Boolean =
-        runAttemptCount <= MAX_RETRIES
+        runAttemptCount in 0..MAX_RETRIES
 }

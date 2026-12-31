@@ -8,6 +8,8 @@ import java.util.ArrayDeque
 import javax.inject.Inject
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Enumerates regular files below a user-selected SAF tree.
@@ -42,34 +44,36 @@ class SafDocumentTreeWalker @Inject constructor() {
                 treeUri,
                 node.documentId
             )
-            resolver.query(
-                childrenUri,
-                arrayOf(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE
-                ),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                while (cursor.moveToNext() && results.size < maxDocuments) {
-                    coroutineContext.ensureActive()
-                    val id = cursor.getStringOrNull(
-                        cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                    ) ?: continue
-                    val name = cursor.getStringOrNull(
-                        cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                    ) ?: id
-                    val mime = cursor.getStringOrNull(
-                        cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                    )
-                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        if (node.depth < maxDepth) queue.add(Node(id, node.depth + 1))
-                    } else {
-                        val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
-                        if (visitedFiles.add(documentUri.toString())) {
-                            results.add(SelectedDocument(documentUri, name))
+            withContext(Dispatchers.IO) {
+                resolver.query(
+                    childrenUri,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE
+                    ),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext() && results.size < maxDocuments) {
+                        coroutineContext.ensureActive()
+                        val id = cursor.getStringOrNull(
+                            cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                        ) ?: continue
+                        val name = cursor.getStringOrNull(
+                            cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                        ) ?: id
+                        val mime = cursor.getStringOrNull(
+                            cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                        )
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            if (node.depth < maxDepth) queue.add(Node(id, node.depth + 1))
+                        } else {
+                            val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                            if (visitedFiles.add(documentUri.toString())) {
+                                results.add(SelectedDocument(documentUri, name))
+                            }
                         }
                     }
                 }
