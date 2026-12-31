@@ -132,7 +132,13 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val persisted = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() }.toSet()
-            val reusable = uris.filter { it.toString() in persisted }
+            val reusable = withContext(Dispatchers.IO) {
+                uris.filter { uri ->
+                    uri.toString() in persisted && runCatching {
+                        contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                    }.getOrDefault(false)
+                }
+            }
             if (reusable.isNotEmpty()) startSelectedFileScan(reusable)
             else {
                 folderPreferences.edit().remove("last_file_uris").apply()
