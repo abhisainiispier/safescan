@@ -41,6 +41,7 @@ jobs:
           database=false
           feed=false
           release=false
+          scan_instrumentation=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             android=true
@@ -79,6 +80,11 @@ jobs:
                     ;;
                 esac
                 case "$file" in
+                  scanner/scan/src/androidTest/*)
+                    scan_instrumentation=true
+                    ;;
+                esac
+                case "$file" in
                   core/database/*)
                     database=true
                     ;;
@@ -103,6 +109,7 @@ jobs:
             echo "database=$database"
             echo "feed=$feed"
             echo "release=$release"
+            echo "scan_instrumentation=$scan_instrumentation"
           } >> "$GITHUB_OUTPUT"
 
           echo "Selected stages: android=$android database=$database feed=$feed release=$release"
@@ -143,6 +150,10 @@ jobs:
       - name: Run unit tests
         if: steps.changes.outputs.android == 'true'
         run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Compile File Scan instrumentation tests
+        if: steps.changes.outputs.scan_instrumentation == 'true'
+        run: ./gradlew :scanner:scan:compileDebugAndroidTestKotlin --stacktrace
 
       - name: Assemble debug APK
         if: steps.changes.outputs.build_apk == 'true'
