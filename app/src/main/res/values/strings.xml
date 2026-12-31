@@ -177,7 +177,6 @@
     <string name="choose_files_to_scan">Choose files to scan</string>
     <string name="scan_history_title">Scan history</string>
     <string name="view_previous_scan_results">View previous scan results</string>
-    <string name="open_action">Open</string>
     <string name="automatic_app_protection_scanning">Scanning</string>
     <string name="queued">Queued</string>
     <string name="app_scan_completed">App scan completed</string>
