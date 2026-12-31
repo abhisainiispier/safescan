@@ -26,6 +26,7 @@ import com.safescan.scanner.scan.SavedDocumentSelectionPolicy
 import com.safescan.scanner.scan.ThreatActionHandler
 import com.safescan.scanner.scan.UserInitiatedScanWorker
 import com.safescan.core.database.entity.ScanFindingEntity
+import com.safescan.ui.FindingResolutionPolicy
 import com.safescan.ui.DashboardScanState
 import com.safescan.ui.SafeScanApp
 import com.safescan.ui.theme.SafeScanTheme
