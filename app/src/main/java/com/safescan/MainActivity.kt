@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                         onQuickScan = ::startQuickScan,
                         onCancelScan = ::cancelScan,
                         onFolderScan = ::requestFolderScan,
-                        onIndividualFileScan = { filePicker.launch(arrayOf("*/*")) },
+                        onIndividualFileScan = ::requestFileScan,
                         onPermissionAudit = ::startPermissionAudit,
                         onCancelPermissionAudit = ::cancelPermissionAudit,
                         onFindingAction = ::performFindingAction
@@ -115,6 +115,29 @@ class MainActivity : ComponentActivity() {
                 folderPreferences.edit().remove("last_folder_uri").apply()
                 showFileScanMessage("Folder access expired. Please grant access again.")
                 folderPicker.launch(null)
+            }
+        }
+    }
+
+    private fun requestFileScan() {
+        if (mutableScanState.value.running) {
+            showFileScanMessage("A scan is already running. Cancel it before starting another scan.")
+            return
+        }
+        val saved = folderPreferences.getStringSet("last_file_uris", emptySet()).orEmpty()
+        val uris = saved.map { Uri.parse(it) }
+        if (uris.isEmpty()) {
+            filePicker.launch(arrayOf("*/*"))
+            return
+        }
+        lifecycleScope.launch {
+            val persisted = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() }.toSet()
+            val reusable = uris.filter { it.toString() in persisted }
+            if (reusable.isNotEmpty()) startSelectedFileScan(reusable)
+            else {
+                folderPreferences.edit().remove("last_file_uris").apply()
+                showFileScanMessage("Saved file access is no longer available. Please select the files again.")
+                filePicker.launch(arrayOf("*/*"))
             }
         }
     }
