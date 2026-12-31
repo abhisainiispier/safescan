@@ -213,10 +213,14 @@ class MainActivity : ComponentActivity() {
             mutableScanState.value = DashboardScanState(running = true, title = "Preparing file scan")
             try {
                 stopPermissionAudit()
+                val persistedUris = mutableSetOf<String>()
                 val documents = withContext(Dispatchers.IO) {
                     uris.map { uri ->
-                        runCatching {
+                        try {
                             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            persistedUris += uri.toString()
+                        } catch (_: SecurityException) {
+                            // Temporary provider grants remain usable for this scan only.
                         }
                         val name = runCatching {
                             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -228,6 +232,11 @@ class MainActivity : ComponentActivity() {
                             ?: "Selected file"
                         com.safescan.scanner.scan.SelectedDocument(uri, name)
                     }
+                }
+                if (persistedUris.isNotEmpty()) {
+                    folderPreferences.edit().putStringSet("last_file_uris", persistedUris).apply()
+                } else {
+                    folderPreferences.edit().remove("last_file_uris").apply()
                 }
                 if (documents.isEmpty()) {
                     val message = "No files were selected. Choose at least one file to retry."
