@@ -216,4 +216,10 @@
     <string name="completed_status">Completed</string>
     <string name="skipped_status">Skipped</string>
     <string name="review_status">Review</string>
+    <string name="history_total_scans">Total Scans</string>
+    <string name="history_checked">Checked</string>
+    <string name="history_detections">Detections</string>
+    <string name="history_no_known_threats">No known threats</string>
+    <string name="history_sort_oldest">Sort oldest first</string>
+    <string name="history_sort_newest">Sort newest first</string>
 </resources>

@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -713,6 +714,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.history_search_hint)) },
                 leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
+                trailingIcon = { Icon(Icons.Default.Refresh, contentDescription = if (selectedSort == "NEWEST") "Sort oldest first" else "Sort newest first", modifier = Modifier.clickable { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) },
                 shape = RoundedCornerShape(24.dp)
             )
         }
@@ -722,35 +724,12 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    "ALL" to stringResource(R.string.all_filter),
-                    "DETECTIONS" to stringResource(R.string.threats),
-                    "NO_KNOWN_MATCH" to stringResource(R.string.no_known_match_filter),
-                    "NOT_SCANNED" to stringResource(R.string.not_scanned_filter),
-                    "NEEDS_REVIEW" to stringResource(R.string.needs_review),
-                    "CANCELLED" to stringResource(R.string.cancelled_filter)
+                    "ALL" to "☷  " + stringResource(R.string.all_filter),
+                    "DETECTIONS" to "⛨  " + stringResource(R.string.threats),
+                    "NEEDS_REVIEW" to "⚠  " + stringResource(R.string.needs_review),
+                    "CANCELLED" to "⊗  " + stringResource(R.string.cancelled_filter)
                 ).forEach { (value, label) ->
                     FilterChip(selected = selectedFilter == value, onClick = { selectedFilter = value }, label = { Text(label) })
-                }
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(stringResource(R.string.sort), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                listOf(
-                    "NEWEST" to stringResource(R.string.newest_filter),
-                    "OLDEST" to stringResource(R.string.oldest_filter),
-                    "THREATS" to stringResource(R.string.most_threats),
-                    "REVIEW" to stringResource(R.string.needs_review)
-                ).forEach { (value, label) ->
-                    FilterChip(
-                        selected = selectedSort == value,
-                        onClick = { selectedSort = value },
-                        label = { Text(label) }
-                    )
                 }
             }
         }
@@ -766,20 +745,18 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(stringResource(R.string.recent_activity_summary, checkedTotal, detectionTotal), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
-                        StatusTag(
-                            when {
-                                history.isEmpty() -> stringResource(R.string.no_scans_status).uppercase()
-                                detectionTotal > 0 -> stringResource(R.string.known_threats_status).uppercase()
-                                reviewTotal > 0 -> stringResource(R.string.review_needed).uppercase()
-                                else -> stringResource(R.string.no_known_matches_status).uppercase()
-                            }
-                        )
+                        val latestCompletedClean = history.maxByOrNull { it.session.startedAtEpochMillis }
+                            ?.let { it.session.status.equals("COMPLETED", true) && it.session.detectionCount == 0 &&
+                                it.findings.none { finding -> finding.riskLevel.equals("NOT_SCANNED", true) } } == true
+                        if (latestCompletedClean && reviewTotal == 0) {
+                            StatusTag("NO KNOWN THREATS")
+                        }
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HistoryMetric(stringResource(R.string.threats), detectionTotal.toString(), Modifier.weight(1f))
-                        HistoryMetric(stringResource(R.string.no_known_match_metric), noKnownMatchTotal.toString(), Modifier.weight(1f))
-                        HistoryMetric(stringResource(R.string.not_scanned_metric), notScannedTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric("Total Scans", history.size.toString(), Modifier.weight(1f))
+                        HistoryMetric("Checked", checkedTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric("Detections", detectionTotal.toString(), Modifier.weight(1f))
                     }
                     Text(
                         stringResource(R.string.history_summary, history.size, checkedTotal),
@@ -842,12 +819,22 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 !entry.session.errorMessage.isNullOrBlank()
             val scanCompleted = normalizedStatus == "COMPLETED"
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().clickable {
+                    expandedScanId = if (expandedScanId == entry.session.scanId) null else entry.session.scanId
+                },
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = if (needsAttention) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
                 border = androidx.compose.foundation.BorderStroke(1.dp, (if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = 0.55f))
             ) {
-                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Brush.linearGradient(
+                            if (needsAttention) listOf(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.62f), MaterialTheme.colorScheme.surface)
+                            else listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f))
+                        ))
+                        .padding(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                         Box(
                             Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
@@ -894,19 +881,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             Text(stringResource(R.string.history_time_and_duration, formatTimestamp(entry.session.startedAtEpochMillis), formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(stringResource(R.string.scan_items_and_threats, entry.session.scannedItemCount, entry.session.detectionCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             StatusTag(entry.session.status)
-                            Text(
-                                scanStatusDescription(entry.session.status, entry.session.detectionCount, entry.session.scannedItemCount),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                        if (entry.findings.isNotEmpty() || !entry.session.errorMessage.isNullOrBlank()) {
-                            TextButton(onClick = {
-                                expandedScanId = if (expandedScanId == entry.session.scanId) null else entry.session.scanId
-                            }) {
-                                Text(if (expandedScanId == entry.session.scanId) stringResource(R.string.hide_details) else stringResource(R.string.view_details, entry.findings.size))
-                            }
-                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = "View scan details", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (expandedScanId == entry.session.scanId) {
                         entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {

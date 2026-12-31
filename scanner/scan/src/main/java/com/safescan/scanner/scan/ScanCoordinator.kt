@@ -43,6 +43,7 @@ class ScanCoordinator @Inject constructor(
         contentResolver: ContentResolver,
         documents: List<SelectedDocument>
     ): Flow<ScanProgress> = flow {
+        detectionEngine.ensureDefinitionsReady()
         val scanId = UUID.randomUUID().toString()
         val started = System.currentTimeMillis()
         sessionDao.insertOrReplace(
@@ -152,6 +153,7 @@ class ScanCoordinator @Inject constructor(
     }
 
     private fun scanApps(apps: List<InstalledApk>): Flow<ScanProgress> = flow {
+        detectionEngine.ensureDefinitionsReady()
         val scanId = UUID.randomUUID().toString()
         sessionDao.insertOrReplace(
             ScanSessionEntity(scanId, ScanKind.QUICK.databaseValue, System.currentTimeMillis(), status = "RUNNING")
