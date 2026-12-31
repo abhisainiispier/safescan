@@ -537,7 +537,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             "CANCELLED" -> entry.session.status.equals("CANCELLED", ignoreCase = true)
             "NEEDS_REVIEW" -> !entry.session.errorMessage.isNullOrBlank() ||
                 entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
-                entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "FAILED", "ERROR")
+                entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "CANCELLED", "FAILED", "ERROR")
             else -> true
         }
         val searchText = listOf(entry.session.scanType, entry.session.status, entry.session.errorMessage.orEmpty(), entry.findings.joinToString(" ") { it.displayName + " " + it.reason }).joinToString(" ").lowercase()
@@ -545,6 +545,11 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
     }
     val checkedTotal = history.sumOf { it.session.scannedItemCount }
     val detectionTotal = history.sumOf { it.session.detectionCount }
+    val reviewTotal = history.count { entry ->
+        !entry.session.errorMessage.isNullOrBlank() ||
+            entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
+            entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "CANCELLED", "FAILED", "ERROR")
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
@@ -589,7 +594,14 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("Recent activity  ·  $checkedTotal checked  ·  $detectionTotal known matches", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
-                        StatusTag(if (detectionTotal == 0) "NO KNOWN MATCHES" else "KNOWN THREATS")
+                        StatusTag(
+                            when {
+                                history.isEmpty() -> "NO SCANS"
+                                detectionTotal > 0 -> "KNOWN THREATS"
+                                reviewTotal > 0 -> "REVIEW NEEDED"
+                                else -> "NO KNOWN MATCHES"
+                            }
+                        )
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -598,6 +610,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         HistoryMetric("Checked", checkedTotal.toString(), Modifier.weight(1f))
                         androidx.compose.material3.VerticalDivider(Modifier.height(44.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         HistoryMetric("Threats", detectionTotal.toString(), Modifier.weight(1f))
+                    }
+                    if (reviewTotal > 0) {
+                        Text(
+                            "$reviewTotal scan(s) need review because they were incomplete or had items that could not be checked.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
                     }
                 }
             }
