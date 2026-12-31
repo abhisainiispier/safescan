@@ -308,7 +308,7 @@ class MainActivity : ComponentActivity() {
                 latestItem = progress.name
             )
             is ScanProgress.Finished -> mutableScanState.value = DashboardScanState(
-                title = if (progress.detections > 0) context.getString(R.string.scan_completed_detections) else context.getString(R.string.scan_completed),
+                title = if (progress.detections > 0) getString(R.string.scan_completed_detections) else getString(R.string.scan_completed),
                 completed = progress.scanned,
                 total = progress.scanned,
                 detections = progress.detections,
@@ -356,7 +356,7 @@ class MainActivity : ComponentActivity() {
     private fun startPermissionAudit() {
         if (mutableScanState.value.running) {
             mutableScanState.value = mutableScanState.value.copy(
-                message = context.getString(R.string.wait_for_scan_before_audit)
+                message = getString(R.string.wait_for_scan_before_audit)
             )
             return
         }
@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
                 auditRunning = true,
                 auditCompleted = 0,
                 auditTotal = 0,
-                message = context.getString(R.string.preparing_permission_audit)
+                message = getString(R.string.preparing_permission_audit)
             )
             val completedAudits = mutableListOf<AppPermissionAudit>()
             try {
@@ -376,7 +376,7 @@ class MainActivity : ComponentActivity() {
                     val apps = installedAppSource.getInstalledApps()
                     mutableScanState.value = mutableScanState.value.copy(
                         auditTotal = apps.size,
-                        message = if (apps.isEmpty()) context.getString(R.string.no_visible_apps_permission_audit) else context.getString(R.string.reviewing_app_permissions)
+                        message = if (apps.isEmpty()) getString(R.string.no_visible_apps_permission_audit) else getString(R.string.reviewing_app_permissions)
                     )
                     val coroutineContext = currentCoroutineContext()
                     for ((index, app) in apps.withIndex()) {
@@ -395,19 +395,19 @@ class MainActivity : ComponentActivity() {
                 mutableAudits.value = completedAudits.toList()
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
-                    message = context.getString(R.string.permission_audit_completed, mutableScanState.value.auditCompleted, mutableScanState.value.auditTotal)
+                    message = getString(R.string.permission_audit_completed, mutableScanState.value.auditCompleted, mutableScanState.value.auditTotal)
                 )
             } catch (cancelled: CancellationException) {
                 mutableAudits.value = completedAudits.toList()
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
-                    message = context.getString(R.string.permission_audit_cancelled, completedAudits.size)
+                    message = getString(R.string.permission_audit_cancelled, completedAudits.size)
                 )
                 throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
-                    message = context.getString(R.string.permission_audit_failed, error.message ?: context.getString(R.string.unexpected_scan_error))
+                    message = getString(R.string.permission_audit_failed, error.message ?: getString(R.string.unexpected_scan_error))
                 )
             } finally {
                 if (permissionAuditJob === runningJob) {
