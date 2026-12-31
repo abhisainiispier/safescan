@@ -16,18 +16,22 @@ internal object ScanHistorySearchPolicy {
         errorMessage: String?,
         findings: Iterable<FindingSearchFields>
     ): Boolean {
-        val term = query.trim()
-        if (term.isEmpty()) return true
-        if (listOf(scanType, status, errorMessage.orEmpty()).any { it.contains(term, ignoreCase = true) }) {
-            return true
+        val tokens = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return true
+        val searchableFields = buildList {
+            add(scanType)
+            add(status)
+            add(errorMessage.orEmpty())
+            findings.forEach { finding ->
+                add(finding.displayName)
+                add(finding.packageName.orEmpty())
+                add(finding.reason)
+                add(finding.sha256.orEmpty())
+            }
         }
-        return findings.any { finding ->
-            listOf(
-                finding.displayName,
-                finding.packageName.orEmpty(),
-                finding.reason,
-                finding.sha256.orEmpty()
-            ).any { it.contains(term, ignoreCase = true) }
+        // Every token must match at least one persisted field; tokens may match different fields.
+        return tokens.all { token ->
+            searchableFields.any { field -> field.contains(token, ignoreCase = true) }
         }
     }
 }

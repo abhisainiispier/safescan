@@ -36,6 +36,13 @@ class ScanHistorySearchPolicyTest {
     }
 
     @Test
+    fun supportsMultipleSearchTermsAcrossDifferentFields() {
+        assertTrue(matches("banking completed_with_errors"))
+        assertTrue(matches("sample.apk com.example.banking"))
+        assertFalse(matches("banking malware-that-is-not-present"))
+    }
+
+    @Test
     fun ignoresCaseAndSurroundingWhitespaceForPersistedFields() {
         assertTrue(matches("  BANKING SAMPLE.APK  "))
     }
