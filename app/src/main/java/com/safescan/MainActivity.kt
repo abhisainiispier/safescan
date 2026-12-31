@@ -233,6 +233,8 @@ class MainActivity : ComponentActivity() {
                             persistedUris += uri.toString()
                         } catch (_: SecurityException) {
                             // Temporary provider grants remain usable for this scan only.
+                        } catch (_: IllegalArgumentException) {
+                            // Some providers do not support persisting this document grant.
                         }
                         val name = runCatching {
                             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -245,7 +247,10 @@ class MainActivity : ComponentActivity() {
                         com.safescan.scanner.scan.SelectedDocument(uri, name)
                     }
                 }
-                if (persistedUris.isNotEmpty()) {
+                // Persist a multi-file selection only when every selected URI has
+                // a durable grant. Saving only the durable subset would cause later
+                // scans to omit files that had temporary grants in this session.
+                if (persistedUris.size == uris.size) {
                     folderPreferences.edit().putStringSet("last_file_uris", persistedUris).apply()
                 } else {
                     folderPreferences.edit().remove("last_file_uris").apply()
