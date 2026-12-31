@@ -185,14 +185,14 @@ fun SafeScanApp(
         val isApp = !finding.packageName.isNullOrBlank()
         AlertDialog(
             onDismissRequest = { pendingFinding = null },
-            title = { Text(if (isApp) "Request app uninstall?" else "Delete selected file?") },
-            text = { Text(if (isApp) "Android will show its system uninstall confirmation. SafeScan cannot silently uninstall apps." else "The selected document provider will be asked to delete this file. This may not be reversible.") },
+            title = { Text(stringResource(if (isApp) R.string.request_app_uninstall else R.string.delete_selected_file)) },
+            text = { Text(stringResource(if (isApp) R.string.android_uninstall_confirmation else R.string.provider_delete_confirmation)) },
             confirmButton = {
                 TextButton(onClick = { onFindingAction(finding); pendingFinding = null }) {
-                    Text(if (isApp) "Continue to uninstall" else "Delete file")
+                    Text(stringResource(if (isApp) R.string.continue_to_uninstall else R.string.delete_file))
                 }
             },
-            dismissButton = { TextButton(onClick = { pendingFinding = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingFinding = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
@@ -217,7 +217,7 @@ private fun SmartScanScreen(
     ) {
         Text(stringResource(R.string.quick_scan), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            if (scanState.running && scanState.title.contains("Quick", ignoreCase = true)) "Checking installed apps for known threats" else if (scanState.running) scanState.title else "Scan installed apps visible to Android",
+            if (scanState.running && scanState.title.contains("Quick", ignoreCase = true)) "Checking installed apps for known threats" else if (scanState.running) scanState.title else stringResource(R.string.scan_installed_apps),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Surface(
@@ -259,7 +259,7 @@ private fun SmartScanScreen(
                     }
                 }
                 Text(
-                    if (scanState.running) "SCAN IN PROGRESS" else if (scanState.hasScanResult) "LATEST SCAN STATUS" else "DEVICE SCAN",
+                    if (scanState.running) stringResource(R.string.scan_in_progress_label).uppercase() else if (scanState.hasScanResult) stringResource(R.string.latest_scan_status).uppercase() else stringResource(R.string.device_scan).uppercase(),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
@@ -372,7 +372,7 @@ private fun HomeScreen(
                         }
                         Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
                             Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
-                            Text("  Run Quick Scan", fontWeight = FontWeight.Bold)
+                            Text("  " + stringResource(R.string.run_quick_scan), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -488,7 +488,7 @@ private fun HomeScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.protection_tools), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = onOpenSettings) { Text("Database") }
+                TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.database)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File scanner", "Files and folders", onFolderScan, !scanState.running)
@@ -501,7 +501,7 @@ private fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(" " + stringResource(R.string.permission_audit), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning) { Text(if (scanState.auditRunning) "Running" else "Run audit") }
+                        TextButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning) { Text(stringResource(if (scanState.auditRunning) R.string.running else R.string.run_audit)) }
                     }
                     if (scanState.auditRunning) {
                         LinearProgressIndicator(progress = { if (scanState.auditTotal > 0) (scanState.auditCompleted.toFloat() / scanState.auditTotal).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
@@ -514,15 +514,15 @@ private fun HomeScreen(
                         val mediumRisk = permissionAudits.sumOf { it.mediumRiskCount }
                         val appsWithFindings = permissionAudits.filter { it.findings.isNotEmpty() }
                             .sortedWith(compareByDescending<AppPermissionAudit> { it.highRiskCount }.thenByDescending { it.mediumRiskCount }.thenBy { it.appName.lowercase() })
-                        Text("${permissionAudits.size} apps reviewed  •  $highRisk high risk  •  $mediumRisk medium risk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.permission_audit_summary, permissionAudits.size, highRisk, mediumRisk), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { showPermissionDetails = !showPermissionDetails }, modifier = Modifier.align(Alignment.Start)) {
-                            Text(if (showPermissionDetails) "Hide permission details" else "Review flagged apps (${appsWithFindings.size})")
+                            Text(if (showPermissionDetails) stringResource(R.string.hide_permission_details) else stringResource(R.string.review_flagged_apps, appsWithFindings.size))
                         }
                         if (showPermissionDetails) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = permissionFilter == "ALL", onClick = { permissionFilter = "ALL" }, label = { Text("All") })
-                                FilterChip(selected = permissionFilter == "GRANTED", onClick = { permissionFilter = "GRANTED" }, label = { Text("Granted") })
-                                FilterChip(selected = permissionFilter == "HIGH", onClick = { permissionFilter = "HIGH" }, label = { Text("High risk") })
+                                FilterChip(selected = permissionFilter == "ALL", onClick = { permissionFilter = "ALL" }, label = { Text(stringResource(R.string.all_filter)) })
+                                FilterChip(selected = permissionFilter == "GRANTED", onClick = { permissionFilter = "GRANTED" }, label = { Text(stringResource(R.string.granted_filter)) })
+                                FilterChip(selected = permissionFilter == "HIGH", onClick = { permissionFilter = "HIGH" }, label = { Text(stringResource(R.string.high_risk)) })
                             }
                             val visibleAudits = appsWithFindings.mapNotNull { audit ->
                                 val filtered = audit.findings.filter { finding ->
@@ -547,7 +547,7 @@ private fun HomeScreen(
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(audit.appName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                            Text("${audit.highRiskCount} high · ${audit.mediumRiskCount} medium", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(stringResource(R.string.risk_counts, audit.highRiskCount, audit.mediumRiskCount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         audit.findings.sortedBy { if (it.risk.name == "HIGH") 0 else 1 }.take(8).forEach { finding ->
                                             Row(
@@ -564,7 +564,7 @@ private fun HomeScreen(
                                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                                     Text(finding.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                                                     Text(
-                                                        "${if (finding.granted) "Granted" else "Not granted"} · ${finding.risk.name.lowercase()} risk",
+                                                        stringResource(R.string.permission_granted_risk, stringResource(if (finding.granted) R.string.granted_filter else R.string.not_granted), finding.risk.name.lowercase()),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -573,13 +573,13 @@ private fun HomeScreen(
                                             }
                                         }
                                         if (audit.findings.size > 8) {
-                                            Text("${audit.findings.size - 8} more flagged permissions", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(stringResource(R.string.more_flagged_permissions, audit.findings.size - 8), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
                                 if (visibleAudits.size > 12) {
                                     TextButton(onClick = { showAllFlaggedApps = !showAllFlaggedApps }, modifier = Modifier.align(Alignment.Start)) {
-                                        Text(if (showAllFlaggedApps) "Show fewer apps" else "Show all ${visibleAudits.size} flagged apps")
+                                        Text(if (showAllFlaggedApps) stringResource(R.string.show_fewer_apps) else stringResource(R.string.show_all_flagged_apps, visibleAudits.size))
                                     }
                                 }
                             }
@@ -764,7 +764,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Recent activity  ·  $checkedTotal checked  ·  $detectionTotal known matches", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.recent_activity_summary, checkedTotal, detectionTotal), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
                         StatusTag(
                             when {
@@ -804,7 +804,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${sortedHistory.size} matching scans", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.matching_scans, sortedHistory.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 if (query.isNotBlank() || selectedFilter != "ALL" || selectedSort != "NEWEST") {
                     TextButton(onClick = { query = ""; selectedFilter = "ALL"; selectedSort = "NEWEST" }) { Text(stringResource(R.string.clear_filters)) }
                 }
@@ -825,7 +825,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         Box(Modifier.size(58.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(31.dp), tint = MaterialTheme.colorScheme.primary)
                         }
-                        Text(if (history.isEmpty()) "No scans yet" else "No matching scans", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(if (history.isEmpty()) R.string.no_scans_yet else R.string.no_matching_scans), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
                             if (history.isEmpty()) "Completed scans will appear here." else "Try a different filter or search term.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -904,7 +904,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             TextButton(onClick = {
                                 expandedScanId = if (expandedScanId == entry.session.scanId) null else entry.session.scanId
                             }) {
-                                Text(if (expandedScanId == entry.session.scanId) "Hide details" else "View details (" + entry.findings.size + ")")
+                                Text(if (expandedScanId == entry.session.scanId) stringResource(R.string.hide_details) else stringResource(R.string.view_details, entry.findings.size))
                             }
                         }
                     }
@@ -964,7 +964,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                     }
                                     if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
                                         OutlinedButton(onClick = { onFindingAction(finding) }) {
-                                            Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
+                                            Text(stringResource(if (finding.packageName != null) R.string.review_uninstall else R.string.review_file_deletion))
                                         }
                                     } else if (finding.actionTaken != null) {
                                         Text(stringResource(R.string.action_taken, finding.actionTaken ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1062,9 +1062,9 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         nowEpochMillis = System.currentTimeMillis()
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Database v${state.lastVersion}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.database_version, state.lastVersion), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (state.lastSuccessfulAt > 0L) "Last installed: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update yet",
+                            if (state.lastSuccessfulAt > 0L) stringResource(R.string.last_installed, formatTimestamp(state.lastSuccessfulAt)) else stringResource(R.string.no_successful_update),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1087,13 +1087,13 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         )
                         if (state.lastGeneratedAt > 0L) {
                             Text(
-                                "Signed feed generated: ${formatTimestamp(state.lastGeneratedAt)}",
+                                stringResource(R.string.signed_feed_generated, formatTimestamp(state.lastGeneratedAt)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    Text(if (configured) "Automatic updates scheduled every 24 hours" else "Signed database feed is not configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(if (configured) R.string.automatic_updates_daily else R.string.signed_feed_not_configured), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     updateStatus?.let { status ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (activeUpdate?.state == WorkInfo.State.RUNNING) {
@@ -1139,8 +1139,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         )
                     }
                     Text(
-                        if (configured) "Checks for a newer signed database and installs it securely."
-                        else "Manual updates will be available when the signed database feed is configured.",
+                        if (configured) stringResource(R.string.signed_update_description)
+                        else stringResource(R.string.manual_updates_unavailable),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
