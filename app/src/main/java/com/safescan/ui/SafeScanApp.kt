@@ -170,7 +170,7 @@ fun SafeScanApp(
         }
     ) { innerPadding ->
         when (activeTab) {
-            AppTab.HOME -> HomeScreen(innerPadding, scanState, automaticScanWork, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
+            AppTab.HOME -> HomeScreen(innerPadding, scanState, automaticScanWork, permissionAudits, onQuickScan, onCancelScan, onFolderScan = { selectedTab = AppTab.SCAN.name; onFolderScan() }, onIndividualFileScan = { selectedTab = AppTab.SCAN.name; onIndividualFileScan() }, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
             AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan)
             AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
