@@ -445,7 +445,7 @@ private fun HomeScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (completed) Icons.Default.Shield else Icons.Default.Info,
+                                if (completed) Icons.Default.CheckCircle else Icons.Default.WarningAmber,
                                 contentDescription = null,
                                 tint = if (completed) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant
