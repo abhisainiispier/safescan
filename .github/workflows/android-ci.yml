@@ -31,15 +31,15 @@ jobs:
         run: |
           set -euo pipefail
           android=false
-          build_apk=false
           database=false
           feed=false
           release=false
+          scan_instrumentation=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             android=true
-            build_apk=true
             database=true
+            scan_instrumentation=true
             feed=true
             release=true
           else
@@ -53,8 +53,8 @@ jobs:
 
             if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
               android=true
-              build_apk=true
               database=true
+              scan_instrumentation=true
               feed=true
               release=true
             else
@@ -68,13 +68,11 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
-                    build_apk=true
-                    ;;
-                esac
-                case "$file" in
                   core/database/*)
                     database=true
+                    ;;
+                  scanner/scan/src/androidTest/*|scanner/scan/build.gradle.kts|.github/workflows/android-ci.yml)
+                    scan_instrumentation=true
                     ;;
                 esac
                 case "$file" in
@@ -83,7 +81,7 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  app/src/main/*|app/build.gradle.kts|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  app/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     release=true
                     ;;
                 esac
@@ -93,8 +91,8 @@ jobs:
 
           {
             echo "android=$android"
-            echo "build_apk=$build_apk"
             echo "database=$database"
+            echo "scan_instrumentation=$scan_instrumentation"
             echo "feed=$feed"
             echo "release=$release"
           } >> "$GITHUB_OUTPUT"
@@ -102,14 +100,14 @@ jobs:
           echo "Selected stages: android=$android database=$database feed=$feed release=$release"
 
       - name: Set up JDK 17
-        if: steps.changes.outputs.android == 'true' || steps.changes.outputs.build_apk == 'true'
+        if: steps.changes.outputs.android == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        if: steps.changes.outputs.android == 'true' || steps.changes.outputs.build_apk == 'true'
+        if: steps.changes.outputs.android == 'true'
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -125,21 +123,42 @@ jobs:
         run: python -m unittest discover -s scripts -p 'test_*.py' -v
 
       - name: Set up Gradle
-        if: steps.changes.outputs.android == 'true' || steps.changes.outputs.build_apk == 'true'
+        if: steps.changes.outputs.android == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
 
       - name: Generate Gradle wrapper
-        if: steps.changes.outputs.android == 'true' || steps.changes.outputs.build_apk == 'true'
+        if: steps.changes.outputs.android == 'true'
         run: gradle wrapper --gradle-version 9.6.0 --distribution-type bin
 
       - name: Run unit tests
         if: steps.changes.outputs.android == 'true'
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: Run required Android instrumentation tests
+        if: steps.changes.outputs.database == 'true' || steps.changes.outputs.scan_instrumentation == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
+          RUN_DATABASE_TESTS: ${{ steps.changes.outputs.database }}
+          RUN_FILE_SCAN_TESTS: ${{ steps.changes.outputs.scan_instrumentation }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-snapshot
+          disable-animations: true
+          force-avd-creation: true
+          emulator-boot-timeout: 900
+          script: |
+            set -eu
+            if [ "$RUN_DATABASE_TESTS" = "true" ]; then ./gradlew :core:database:connectedDebugAndroidTest --stacktrace; fi
+            if [ "$RUN_FILE_SCAN_TESTS" = "true" ]; then ./gradlew :scanner:scan:connectedDebugAndroidTest --stacktrace; fi
+
       - name: Assemble debug APK
-        if: steps.changes.outputs.build_apk == 'true'
+        if: steps.changes.outputs.android == 'true'
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Assemble minified release APK
@@ -187,7 +206,7 @@ jobs:
           retention-days: 14
 
       - name: Upload debug APK
-        if: steps.changes.outputs.build_apk == 'true'
+        if: steps.changes.outputs.android == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: safescan-debug-apk
