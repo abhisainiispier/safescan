@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -207,13 +209,13 @@ private fun SmartScanScreen(
         label = "scan-progress"
     )
     Column(
-        modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 20.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text("Smart Scan", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.quick_scan), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            if (scanState.running) "Checking your device for known threats" else "Scan installed apps visible to Android",
+            if (scanState.running && scanState.title.contains("Quick", ignoreCase = true)) "Checking installed apps for known threats" else if (scanState.running) scanState.title else "Scan installed apps visible to Android",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Surface(
@@ -264,8 +266,8 @@ private fun SmartScanScreen(
         }
         Text(
             when {
-                scanState.running -> "Scanning device"
-                !scanState.hasScanResult -> "Ready to scan"
+                scanState.running -> scanState.title
+                !scanState.hasScanResult -> scanState.title
                 scanState.detections > 0 -> "Threats found"
                 scanState.errors > 0 -> "Scan needs review"
                 else -> "Scan complete"
@@ -274,7 +276,7 @@ private fun SmartScanScreen(
             fontWeight = FontWeight.Bold
         )
         Text(
-            if (scanState.running) "${scanState.completed} of ${scanState.total} items checked" else scanState.message ?: "Start a scan to check installed apps visible to Android.",
+            if (scanState.running) "${scanState.completed} of ${scanState.total} items checked" else scanState.message ?: "Start a Quick Scan to check installed apps visible to Android.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (scanState.latestItem != null && scanState.running) {
@@ -291,7 +293,7 @@ private fun SmartScanScreen(
         } else {
             Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
                 Icon(Icons.Default.Security, contentDescription = null)
-                Text("  RUN SMART SCAN", fontWeight = FontWeight.Bold)
+                Text("  Run Quick Scan", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -336,8 +338,8 @@ private fun HomeScreen(
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(when {
-                                scanState.running -> "Scanning your device"
-                                !scanState.hasScanResult -> "Ready to scan"
+                                scanState.running -> scanState.title
+                                !scanState.hasScanResult -> scanState.title
                                 scanState.detections > 0 -> "Threats detected"
                                 scanState.errors > 0 -> "Scan needs review"
                                 else -> "No known signature matches"
@@ -345,7 +347,7 @@ private fun HomeScreen(
                             Text(
                                 when {
                                     scanState.running -> scanState.title
-                                    !scanState.hasScanResult -> "Run a scan to check visible apps"
+                                    !scanState.hasScanResult -> (scanState.message ?: "Run Quick Scan to check visible apps")
                                     scanState.detections > 0 -> "${scanState.detections} known threat(s) detected"
                                     scanState.errors > 0 -> "${scanState.errors} item(s) could not be fully checked"
                                     else -> "No known matches were found. This does not guarantee every file is safe."
@@ -368,7 +370,7 @@ private fun HomeScreen(
                         }
                         Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
                             Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
-                            Text("  RUN SMART SCAN", fontWeight = FontWeight.Bold)
+                            Text("  Run Quick Scan", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -487,13 +489,9 @@ private fun HomeScreen(
                 TextButton(onClick = onOpenSettings) { Text("Database") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionCard(Modifier.weight(1f), Icons.Default.Apps, "App Scanner", "Installed apps", onQuickScan, !scanState.running)
                 ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File Scanner", "Files and folders", onFolderScan, !scanState.running)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionCard(Modifier.weight(1f), Icons.Default.Security, "Permission Audit", "Review app access", onPermissionAudit, !scanState.running && !scanState.auditRunning)
-                ActionCard(Modifier.weight(1f), Icons.Default.ManageSearch, "Select Files", "Choose files to scan", onIndividualFileScan, !scanState.running)
+                ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File Scanner", "Files and folders", onFolderScan, !scanState.running)
+                ActionCard(Modifier.weight(1f), Icons.Default.ManageSearch, "Select files", "Choose files to scan", onIndividualFileScan, !scanState.running)
             }
         }
         item {
@@ -550,7 +548,7 @@ private fun HomeScreen(
                                             Text(audit.appName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                             Text("${audit.highRiskCount} high · ${audit.mediumRiskCount} medium", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        audit.findings.take(8).forEach { finding ->
+                                        audit.findings.sortedBy { if (it.risk.name == "HIGH") 0 else 1 }.take(8).forEach { finding ->
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.Top,
@@ -618,7 +616,9 @@ private fun ActionCard(
     enabled: Boolean
 ) {
     Card(
-        modifier = modifier.clickable(enabled = enabled, onClick = onClick),
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f))
@@ -633,7 +633,7 @@ private fun ActionCard(
             }
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (enabled) "OPEN  ›" else "UNAVAILABLE", style = MaterialTheme.typography.labelMedium,
+            Text(if (enabled) "Open  ›" else "Unavailable", style = MaterialTheme.typography.labelMedium,
                 color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold)
         }
