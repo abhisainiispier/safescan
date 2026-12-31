@@ -531,6 +531,7 @@ private fun ActionCard(
 private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
+    var selectedSort by rememberSaveable { mutableStateOf("NEWEST") }
     var expandedScanId by rememberSaveable { mutableStateOf<String?>(null) }
     val filteredHistory = history.filter { entry ->
         val matchesFilter = ScanHistoryFilterPolicy.matches(
@@ -556,6 +557,17 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         )
         matchesFilter && matchesSearch
     }
+    val sortedHistory = ScanHistorySortPolicy.sort(
+        items = filteredHistory,
+        mode = selectedSort,
+        startedAt = { it.session.startedAtEpochMillis },
+        threats = { it.session.detectionCount },
+        needsReview = { entry ->
+            !entry.session.errorMessage.isNullOrBlank() ||
+                entry.findings.any { it.riskLevel.equals("NOT_SCANNED", ignoreCase = true) } ||
+                entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "CANCELLED", "FAILED", "ERROR")
+        }
+    )
     val checkedTotal = history.sumOf { it.session.scannedItemCount }
     val verdictSummary = ScanHistoryVerdictSummary.from(
         history.flatMap { entry -> entry.findings.map { finding -> finding.riskLevel } }
@@ -604,6 +616,27 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                     "CANCELLED" to "Cancelled"
                 ).forEach { (value, label) ->
                     FilterChip(selected = selectedFilter == value, onClick = { selectedFilter = value }, label = { Text(label) })
+                }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Sort", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf(
+                    "NEWEST" to "Newest",
+                    "OLDEST" to "Oldest",
+                    "THREATS" to "Most threats",
+                    "REVIEW" to "Needs review"
+                ).forEach { (value, label) ->
+                    FilterChip(
+                        selected = selectedSort == value,
+                        onClick = { selectedSort = value },
+                        label = { Text(label) }
+                    )
                 }
             }
         }
@@ -657,13 +690,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${filteredHistory.size} matching scans", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                if (query.isNotBlank() || selectedFilter != "ALL") {
-                    TextButton(onClick = { query = ""; selectedFilter = "ALL" }) { Text("Clear filters") }
+                Text("${sortedHistory.size} matching scans", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                if (query.isNotBlank() || selectedFilter != "ALL" || selectedSort != "NEWEST") {
+                    TextButton(onClick = { query = ""; selectedFilter = "ALL"; selectedSort = "NEWEST" }) { Text("Clear filters") }
                 }
             }
         }
-        if (filteredHistory.isEmpty()) {
+        if (sortedHistory.isEmpty()) {
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -688,7 +721,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 }
             }
         }
-        items(filteredHistory, key = { it.session.scanId }) { entry ->
+        items(sortedHistory, key = { it.session.scanId }) { entry ->
             val normalizedStatus = entry.session.status.uppercase()
             val needsAttention = entry.session.detectionCount > 0 ||
                 normalizedStatus in setOf("CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED") ||
