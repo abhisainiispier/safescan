@@ -26,7 +26,6 @@ import com.safescan.scanner.scan.SavedDocumentSelectionPolicy
 import com.safescan.scanner.scan.ThreatActionHandler
 import com.safescan.scanner.scan.UserInitiatedScanWorker
 import com.safescan.core.database.entity.ScanFindingEntity
-import com.safescan.ui.FindingResolutionPolicy
 import com.safescan.ui.DashboardScanState
 import com.safescan.ui.SafeScanApp
 import com.safescan.ui.theme.SafeScanTheme
@@ -58,7 +57,6 @@ class MainActivity : ComponentActivity() {
     private var permissionAuditJob: Job? = null
 
     private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
-    private val pendingUninstallPreferences by lazy { getSharedPreferences("safescan_pending_uninstall", MODE_PRIVATE) }
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) showFileScanMessage(getString(R.string.folder_selection_cancelled))
@@ -68,28 +66,6 @@ class MainActivity : ComponentActivity() {
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) showFileScanMessage(getString(R.string.no_files_selected_retry))
         else startSelectedFileScan(uris)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        verifyPendingUninstall()
-    }
-
-    private fun verifyPendingUninstall() {
-        val packageName = pendingUninstallPreferences.getString("package_name", null) ?: return
-        val findingId = pendingUninstallPreferences.getLong("finding_id", -1L)
-        lifecycleScope.launch {
-            val removed = withContext(Dispatchers.IO) {
-                runCatching { installedAppSource.getInstalledApp(packageName) == null }.getOrDefault(false)
-            }
-            if (FindingResolutionPolicy.shouldResolveAppUninstall(removed, findingId)) {
-                historyRepository.updateFindingAction(findingId, "APP_UNINSTALLED")
-                pendingUninstallPreferences.edit().clear().apply()
-                mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.app_uninstall_confirmed))
-            } else if (!removed) {
-                mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.app_uninstall_not_confirmed))
-            }
-        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -190,16 +166,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun enqueueUserScan(
-        kind: String,
-        documents: List<com.safescan.scanner.scan.SelectedDocument> = emptyList(),
-        warnings: List<String> = emptyList()
-    ) {
+    private fun enqueueUserScan(kind: String, documents: List<com.safescan.scanner.scan.SelectedDocument> = emptyList()) {
         val input = Data.Builder()
             .putString(UserInitiatedScanWorker.KEY_KIND, kind)
             .putStringArray(UserInitiatedScanWorker.KEY_URIS, documents.map { it.uri.toString() }.toTypedArray())
             .putStringArray(UserInitiatedScanWorker.KEY_NAMES, documents.map { it.displayName }.toTypedArray())
-            .putStringArray(UserInitiatedScanWorker.KEY_PRE_SCAN_WARNINGS, warnings.toTypedArray())
             .build()
         val request = OneTimeWorkRequestBuilder<UserInitiatedScanWorker>()
             .setInputData(input)
@@ -273,33 +244,27 @@ class MainActivity : ComponentActivity() {
             try {
                 stopPermissionAudit()
                 try {
-                    contentResolver.takePersistableUriPermission(
-                        treeUri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
+                    contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
                 } catch (_: SecurityException) {
-                    // Fall back to durable read-only access when write access is not granted.
-                    runCatching {
-                        contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
-                    }.onFailure { folderPreferences.edit().remove("last_folder_uri").apply() }
+                    // A provider may grant temporary access without allowing persistence.
+                    // Continue this scan using the current activity-result grant.
+                    folderPreferences.edit().remove("last_folder_uri").apply()
                 } catch (_: IllegalArgumentException) {
-                    // The provider did not grant a persistable permission.
+                    // Some document providers do not support persistable tree grants.
+                    // The current picker grant can still be used for this scan.
                     folderPreferences.edit().remove("last_folder_uri").apply()
                 }
-                val traversal = withContext(Dispatchers.IO) {
+                val documents = withContext(Dispatchers.IO) {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
                 }
-                val documents = traversal.documents
-                val warnings = traversal.warnings()
                 if (documents.isEmpty()) {
-                    val message = (listOf(getString(R.string.no_readable_files)) + warnings).joinToString(" ")
+                    val message = getString(R.string.no_readable_files)
                     mutableScanState.value = DashboardScanState(title = getString(R.string.no_files_found), message = message)
                     showFileScanMessage(message)
                     return@launch
                 }
-                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents, warnings)
+                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -320,17 +285,10 @@ class MainActivity : ComponentActivity() {
                 val documents = withContext(Dispatchers.IO) {
                     uris.map { uri ->
                         try {
-                            contentResolver.takePersistableUriPermission(
-                                uri,
-                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            )
+                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             persistedUris += uri.toString()
                         } catch (_: SecurityException) {
-                            // Retain durable read access when the provider did not grant write access.
-                            runCatching {
-                                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                persistedUris += uri.toString()
-                            }
+                            // Temporary provider grants remain usable for this scan only.
                         } catch (_: IllegalArgumentException) {
                             // Some providers do not support persisting this document grant.
                         }
@@ -384,23 +342,16 @@ class MainActivity : ComponentActivity() {
                 val packageName = finding.packageName
                 if (!packageName.isNullOrBlank()) {
                     threatActionHandler.requestUninstall(packageName)
-                    pendingUninstallPreferences.edit()
-                        .putString("package_name", packageName)
-                        .putLong("finding_id", finding.findingId)
-                        .apply()
-                    mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.app_uninstall_pending))
+                    historyRepository.updateFindingAction(finding.findingId, "UNINSTALL_REQUESTED")
                 } else {
                     val rawUri = finding.documentUri ?: throw IllegalArgumentException("No document URI is available.")
                     val deleted = withContext(Dispatchers.IO) {
                         threatActionHandler.deleteSelectedDocument(Uri.parse(rawUri))
                     }
-                    if (deleted) {
-                        historyRepository.updateFindingAction(finding.findingId, "FILE_DELETED")
-                        mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.file_deletion_accepted))
-                    } else {
-                        // Keep the finding unresolved so its action remains available.
-                        mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.file_deletion_not_completed))
-                    }
+                    historyRepository.updateFindingAction(finding.findingId, if (deleted) "FILE_DELETED" else "DELETE_NOT_COMPLETED")
+                    mutableScanState.value = mutableScanState.value.copy(
+                        message = if (deleted) getString(R.string.file_deletion_accepted) else getString(R.string.file_deletion_not_completed)
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
