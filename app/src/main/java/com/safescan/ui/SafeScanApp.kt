@@ -333,7 +333,7 @@ private fun HomeScreen(
                                 !scanState.hasScanResult -> "Ready to scan"
                                 scanState.detections > 0 -> "Threats detected"
                                 scanState.errors > 0 -> "Scan needs review"
-                                else -> "No known threats found"
+                                else -> "No known signature matches"
                             }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
                                 when {
@@ -341,7 +341,7 @@ private fun HomeScreen(
                                     !scanState.hasScanResult -> "Run a scan to check visible apps"
                                     scanState.detections > 0 -> "${scanState.detections} known threat(s) detected"
                                     scanState.errors > 0 -> "${scanState.errors} item(s) could not be fully checked"
-                                    else -> "Latest scan completed successfully"
+                                    else -> "No known matches were found. This does not guarantee every file is safe."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -616,6 +616,12 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             "$reviewTotal scan(s) need review because they were incomplete or had items that could not be checked.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.tertiary
+                        )
+                    } else if (history.isNotEmpty() && detectionTotal == 0) {
+                        Text(
+                            "No known signature matches were recorded. This is not a guarantee that the device or its files are malware-free.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -931,7 +937,7 @@ private fun scanStatusDescription(status: String, detections: Int, scannedItems:
         "COMPLETED" -> if (detections > 0) {
             "$detections known threat match(es) found."
         } else {
-            "Scan finished. No known signature matches were found in $scannedItems checked item(s)."
+            "No known signature matches were found in $scannedItems checked item(s). This does not guarantee every file is safe."
         }
         "COMPLETED_WITH_ERRORS" -> "Scan finished, but some items could not be checked. Review the findings and error details."
         "CANCELLED" -> "Scan was cancelled before all items were checked."
