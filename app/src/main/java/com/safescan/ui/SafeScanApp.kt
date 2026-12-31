@@ -545,7 +545,9 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         matchesFilter && (query.isBlank() || searchText.contains(query.trim().lowercase()))
     }
     val checkedTotal = history.sumOf { it.session.scannedItemCount }
-    val detectionTotal = history.sumOf { it.session.detectionCount }
+    val detectionTotal = history.sumOf { it.findings.count { finding -> finding.riskLevel.equals("MALICIOUS", ignoreCase = true) } }
+    val noKnownMatchTotal = history.sumOf { it.findings.count { finding -> finding.riskLevel.equals("NO_KNOWN_MATCH", ignoreCase = true) } }
+    val notScannedTotal = history.sumOf { it.findings.count { finding -> finding.riskLevel.equals("NOT_SCANNED", ignoreCase = true) } }
     val reviewTotal = history.count { entry ->
         !entry.session.errorMessage.isNullOrBlank() ||
             entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
@@ -605,13 +607,16 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         )
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        HistoryMetric("Recent scans", history.size.toString(), Modifier.weight(1f))
-                        androidx.compose.material3.VerticalDivider(Modifier.height(44.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        HistoryMetric("Checked", checkedTotal.toString(), Modifier.weight(1f))
-                        androidx.compose.material3.VerticalDivider(Modifier.height(44.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         HistoryMetric("Threats", detectionTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric("No known match", noKnownMatchTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric("Not scanned", notScannedTotal.toString(), Modifier.weight(1f))
                     }
+                    Text(
+                        "Across ${history.size} recent scans · ${checkedTotal} items checked. No known match does not guarantee an item is safe.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (reviewTotal > 0) {
                         Text(
                             "$reviewTotal scan(s) need review because they were incomplete or had items that could not be checked.",
