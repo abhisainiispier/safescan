@@ -308,7 +308,7 @@ class MainActivity : ComponentActivity() {
                 latestItem = progress.name
             )
             is ScanProgress.Finished -> mutableScanState.value = DashboardScanState(
-                title = if (progress.detections > 0) "Scan completed — detections found" else "Scan completed",
+                title = if (progress.detections > 0) context.getString(R.string.scan_completed_detections) else context.getString(R.string.scan_completed),
                 completed = progress.scanned,
                 total = progress.scanned,
                 detections = progress.detections,
@@ -376,7 +376,7 @@ class MainActivity : ComponentActivity() {
                     val apps = installedAppSource.getInstalledApps()
                     mutableScanState.value = mutableScanState.value.copy(
                         auditTotal = apps.size,
-                        message = if (apps.isEmpty()) "No visible apps were available for permission review." else "Reviewing app permissions."
+                        message = if (apps.isEmpty()) context.getString(R.string.no_visible_apps_permission_audit) else context.getString(R.string.reviewing_app_permissions)
                     )
                     val coroutineContext = currentCoroutineContext()
                     for ((index, app) in apps.withIndex()) {
