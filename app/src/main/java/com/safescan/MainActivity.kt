@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -52,12 +53,16 @@ class MainActivity : ComponentActivity() {
     private var activeScanJob: Job? = null
     private var permissionAuditJob: Job? = null
 
+    private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
+
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) startFolderScan(uri)
+        if (uri == null) showFileScanMessage("Folder selection cancelled. Your current screen has been kept.")
+        else startFolderScan(uri)
     }
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) startSelectedFileScan(uris)
+        if (uris.isEmpty()) showFileScanMessage("No files selected. Choose a file to retry.")
+        else startSelectedFileScan(uris)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,13 +80,41 @@ class MainActivity : ComponentActivity() {
                         permissionAudits = currentAudits,
                         onQuickScan = ::startQuickScan,
                         onCancelScan = ::cancelScan,
-                        onFolderScan = { folderPicker.launch(null) },
+                        onFolderScan = ::requestFolderScan,
                         onIndividualFileScan = { filePicker.launch(arrayOf("*/*")) },
                         onPermissionAudit = ::startPermissionAudit,
                         onCancelPermissionAudit = ::cancelPermissionAudit,
                         onFindingAction = ::performFindingAction
                     )
                 }
+            }
+        }
+    }
+
+    private fun showFileScanMessage(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        mutableScanState.value = mutableScanState.value.copy(message = message)
+    }
+
+    private fun requestFolderScan() {
+        if (mutableScanState.value.running) {
+            showFileScanMessage("A scan is already running. Cancel it before starting another scan.")
+            return
+        }
+        val saved = folderPreferences.getString("last_folder_uri", null)?.let(Uri::parse)
+        if (saved == null) {
+            folderPicker.launch(null)
+            return
+        }
+        lifecycleScope.launch {
+            val hasGrant = contentResolver.persistedUriPermissions.any {
+                it.uri == saved && it.isReadPermission
+            }
+            if (hasGrant) startFolderScan(saved)
+            else {
+                folderPreferences.edit().remove("last_folder_uri").apply()
+                showFileScanMessage("Folder access expired. Please grant access again.")
+                folderPicker.launch(null)
             }
         }
     }
@@ -118,17 +151,23 @@ class MainActivity : ComponentActivity() {
             mutableScanState.value = DashboardScanState(running = true, title = "Preparing folder scan")
             try {
                 stopPermissionAudit()
-                runCatching {
+                try {
                     contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
+                } catch (error: SecurityException) {
+                    folderPreferences.edit().remove("last_folder_uri").apply()
+                    val message = "Folder access could not be saved. Please select the folder again."
+                    mutableScanState.value = DashboardScanState(title = "Folder access required", message = message)
+                    showFileScanMessage(message)
+                    return@launch
                 }
                 val documents = withContext(Dispatchers.IO) {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
                 }
                 if (documents.isEmpty()) {
-                    mutableScanState.value = DashboardScanState(
-                        title = "No files found",
-                        message = "The selected folder contains no readable child documents within the scan limits."
-                    )
+                    val message = "No readable files were found. Choose another folder or select files individually."
+                    mutableScanState.value = DashboardScanState(title = "No files found", message = message)
+                    showFileScanMessage(message)
                     return@launch
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
@@ -136,7 +175,9 @@ class MainActivity : ComponentActivity() {
                 onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
-                mutableScanState.value = DashboardScanState(title = "File scan could not start", message = error.message ?: "Unexpected scan error")
+                val message = "Folder scan failed: " + (error.message ?: "unexpected error") + ". Check access and retry."
+                mutableScanState.value = DashboardScanState(title = "File scan could not start", message = message)
+                showFileScanMessage(message)
             } finally {
                 activeScanJob = null
             }
@@ -166,10 +207,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (documents.isEmpty()) {
-                    mutableScanState.value = DashboardScanState(
-                        title = "No files selected",
-                        message = "Select at least one file to start a scan."
-                    )
+                    val message = "No files were selected. Choose at least one file to retry."
+                    mutableScanState.value = DashboardScanState(title = "No files selected", message = message)
+                    showFileScanMessage(message)
                     return@launch
                 }
                 scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
@@ -177,10 +217,9 @@ class MainActivity : ComponentActivity() {
                 onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
-                mutableScanState.value = DashboardScanState(
-                    title = "File scan could not start",
-                    message = error.message ?: "Unexpected scan error"
-                )
+                val message = "File scan failed: " + (error.message ?: "unexpected error") + ". Choose the file again to retry."
+                mutableScanState.value = DashboardScanState(title = "File scan could not start", message = message)
+                showFileScanMessage(message)
             } finally {
                 activeScanJob = null
             }
