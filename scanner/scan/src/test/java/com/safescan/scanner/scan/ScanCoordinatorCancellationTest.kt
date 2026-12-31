@@ -78,6 +78,64 @@ class ScanCoordinatorCancellationTest {
     }
 
     @Test
+    fun lookupFailureIsRecordedAsNotScannedNotAsNoKnownMatch() = runBlocking {
+        val apk = File.createTempFile("safescan-lookup-failure", ".apk")
+        apk.writeText("lookup failure sample")
+        val sessions = RecordingScanSessionDao()
+        val findings = RecordingScanFindingDao()
+        val lookup = object : SignatureLookup {
+            override suspend fun find(sha256: String): ThreatMatch? {
+                throw IllegalStateException("signature database unavailable")
+            }
+        }
+
+        try {
+            val progress = coordinator(sessions, findings, lookup).quickScan(
+                listOf(InstalledApk("com.example.lookupfailure", "Lookup failure app", listOf(apk.absolutePath)))
+            ).toList()
+
+            val item = progress.filterIsInstance<ScanProgress.ItemCompleted>().single()
+            val finished = progress.last() as ScanProgress.Finished
+            assertEquals(ScanRisk.NOT_SCANNED, item.risk)
+            assertEquals(1, finished.errors)
+            assertEquals(0, finished.detections)
+            assertEquals("COMPLETED_WITH_ERRORS", sessions.savedSession?.status)
+            assertEquals("NOT_SCANNED", findings.savedFindings.single().riskLevel)
+            assertTrue(findings.savedFindings.single().reason.contains("IllegalStateException"))
+        } finally {
+            apk.delete()
+        }
+    }
+
+    @Test
+    fun cancellationAfterCompletedItemPersistsPartialProgress() = runBlocking {
+        val first = File.createTempFile("safescan-cancel-first", ".apk")
+        val second = File.createTempFile("safescan-cancel-second", ".apk")
+        first.writeText("first sample")
+        second.writeText("second sample")
+        val sessions = RecordingScanSessionDao()
+        val findings = RecordingScanFindingDao()
+
+        try {
+            val progress = coordinator(sessions, findings).quickScan(
+                listOf(
+                    InstalledApk("com.example.first", "First app", listOf(first.absolutePath)),
+                    InstalledApk("com.example.second", "Second app", listOf(second.absolutePath))
+                )
+            ).take(2).toList()
+
+            assertEquals(2, progress.size)
+            assertTrue(progress[1] is ScanProgress.ItemCompleted)
+            assertEquals("CANCELLED", sessions.savedSession?.status)
+            assertEquals(1, sessions.savedSession?.scannedItemCount)
+            assertNotNull(sessions.savedSession?.completedAtEpochMillis)
+        } finally {
+            first.delete()
+            second.delete()
+        }
+    }
+
+    @Test
     fun appWithoutApkPathsIsRecordedAsNotScanned() = runBlocking {
         val sessions = RecordingScanSessionDao()
         val findings = RecordingScanFindingDao()
