@@ -293,7 +293,7 @@ private fun SmartScanScreen(
         } else {
             Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
                 Icon(Icons.Default.Security, contentDescription = null)
-                Text("  Run Quick Scan", fontWeight = FontWeight.Bold)
+                Text("  " + stringResource(R.string.run_quick_scan), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -489,8 +489,7 @@ private fun HomeScreen(
                 TextButton(onClick = onOpenSettings) { Text("Database") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File Scanner", "Files and folders", onFolderScan, !scanState.running)
-                ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File Scanner", "Files and folders", onFolderScan, !scanState.running)
+                ActionCard(Modifier.weight(1f), Icons.Default.FolderOpen, "File scanner", "Files and folders", onFolderScan, !scanState.running)
                 ActionCard(Modifier.weight(1f), Icons.Default.ManageSearch, "Select files", "Choose files to scan", onIndividualFileScan, !scanState.running)
             }
         }
@@ -505,7 +504,7 @@ private fun HomeScreen(
                     if (scanState.auditRunning) {
                         LinearProgressIndicator(progress = { if (scanState.auditTotal > 0) (scanState.auditCompleted.toFloat() / scanState.auditTotal).coerceIn(0f, 1f) else 0f }, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${scanState.auditCompleted}/${scanState.auditTotal} apps reviewed", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.audit_progress, scanState.auditCompleted, scanState.auditTotal), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             TextButton(onClick = onCancelPermissionAudit) { Text("Cancel") }
                         }
                     } else if (permissionAudits.isNotEmpty()) {
