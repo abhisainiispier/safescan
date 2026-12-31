@@ -414,6 +414,73 @@ private fun HomeScreen(
                 }
             }
         }
+        val latestAutomaticResult = automaticScanWork.firstOrNull {
+            it.state.isFinished &&
+                !it.outputData.getString(InstalledAppScanWorker.KEY_RESULT_STATUS).isNullOrBlank()
+        }
+        if (automaticScanWork.none { !it.state.isFinished } && latestAutomaticResult != null) {
+            item {
+                val resultStatus = latestAutomaticResult.outputData
+                    .getString(InstalledAppScanWorker.KEY_RESULT_STATUS).orEmpty()
+                val resultPackage = latestAutomaticResult.outputData
+                    .getString(InstalledAppScanWorker.KEY_RESULT_PACKAGE_NAME).orEmpty()
+                val resultErrors = latestAutomaticResult.outputData
+                    .getInt(InstalledAppScanWorker.KEY_PROGRESS_ERRORS, 0)
+                val completed = resultStatus == "COMPLETED"
+                val skipped = resultStatus == "SKIPPED_NOT_INSTALLED"
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (completed) Icons.Default.Shield else Icons.Default.Info,
+                                contentDescription = null,
+                                tint = if (completed) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.size(8.dp))
+                            Text(
+                                "Automatic app check",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatusTag(
+                                when {
+                                    completed -> "COMPLETED"
+                                    skipped -> "SKIPPED"
+                                    else -> "REVIEW"
+                                }
+                            )
+                        }
+                        Text(
+                            when {
+                                completed -> "The installed app was checked successfully."
+                                skipped -> "The app was no longer installed when its check started."
+                                else -> "The app check finished with $resultErrors error(s). Review scan history for details."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (resultPackage.isNotBlank()) {
+                            Text(resultPackage, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Protection tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
