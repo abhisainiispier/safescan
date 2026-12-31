@@ -871,7 +871,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             if (scanCompleted && !needsAttention) {
                                 Icon(
                                     Icons.Default.CheckCircle,
-                                    contentDescription = "Completed",
+                                    contentDescription = stringResource(R.string.complete),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.align(Alignment.BottomEnd).size(19.dp)
                                         .background(MaterialTheme.colorScheme.surface, CircleShape)
