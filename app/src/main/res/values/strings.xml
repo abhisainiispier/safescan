@@ -100,4 +100,28 @@
     <string name="latest_scan_status">Latest scan status</string>
     <string name="device_scan">Device scan</string>
 
+
+    <string name="complete">Complete</string>
+    <string name="ready">Ready</string>
+    <string name="threats_found">Threats found</string>
+    <string name="scan_needs_review">Scan needs review</string>
+    <string name="scan_complete">Scan complete</string>
+    <string name="threats_detected">Threats detected</string>
+    <string name="no_known_signature_matches">No known signature matches</string>
+    <string name="threats">Threats</string>
+    <string name="review">Review</string>
+    <string name="most_threats">Most threats</string>
+    <string name="needs_review">Needs review</string>
+    <string name="review_needed">Review needed</string>
+    <string name="completed_scans_hint">Completed scans will appear here.</string>
+    <string name="different_filter_hint">Try a different filter or search term.</string>
+    <string name="definition_age_unknown">Definition age: unknown — no verified release timestamp</string>
+    <string name="definition_feed_recent">Definition feed is recent</string>
+    <string name="definition_feed_aging">Definition feed is aging — check for updates</string>
+    <string name="definition_feed_stale">Definition feed is stale — update recommended</string>
+    <string name="no_visible_apps_permission_audit">No visible apps were available for permission review.</string>
+    <string name="reviewing_app_permissions">Reviewing app permissions.</string>
+    <string name="scan_completed_detections">Scan completed — detections found</string>
+    <string name="scan_completed">Scan completed</string>
+
 </resources>
