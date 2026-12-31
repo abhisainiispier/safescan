@@ -83,7 +83,10 @@ class SignatureUpdateWorker @AssistedInject constructor(
 
             setProgress(workDataOf(PROGRESS_PHASE to "Installing verified definitions"))
             currentCoroutineContext().ensureActive()
-            signatureDao.replaceSource(SignatureUpdateConfig.SOURCE_ID, parsed)
+            val installedCount = signatureDao.replaceSource(SignatureUpdateConfig.SOURCE_ID, parsed)
+            check(installedCount == parsed.size) {
+                "Installed definition count did not match the verified feed; version was not advanced."
+            }
             state.recordSuccess(metadata.version, metadata.generatedAtEpochMillis, now)
             setProgress(workDataOf(PROGRESS_PHASE to "Definitions installed"))
             Result.success(workDataOf(OUTPUT_STATUS to STATUS_UPDATED, OUTPUT_VERSION to metadata.version))
