@@ -533,14 +533,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
     var expandedScanId by rememberSaveable { mutableStateOf<String?>(null) }
     val filteredHistory = history.filter { entry ->
-        val matchesFilter = when (selectedFilter) {
-            "DETECTIONS" -> entry.session.detectionCount > 0
-            "CANCELLED" -> entry.session.status.equals("CANCELLED", ignoreCase = true)
-            "NEEDS_REVIEW" -> !entry.session.errorMessage.isNullOrBlank() ||
-                entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
-                entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "CANCELLED", "FAILED", "ERROR")
-            else -> true
-        }
+        val matchesFilter = ScanHistoryFilterPolicy.matches(
+            selectedFilter,
+            detectionCount = entry.session.detectionCount,
+            status = entry.session.status,
+            hasError = !entry.session.errorMessage.isNullOrBlank(),
+            findingRiskLevels = entry.findings.map { it.riskLevel }
+        )
         val searchText = listOf(entry.session.scanType, entry.session.status, entry.session.errorMessage.orEmpty(), entry.findings.joinToString(" ") { it.displayName + " " + it.reason }).joinToString(" ").lowercase()
         matchesFilter && (query.isBlank() || searchText.contains(query.trim().lowercase()))
     }
@@ -583,7 +582,14 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("ALL" to "All", "DETECTIONS" to "Detections", "NEEDS_REVIEW" to "Needs review", "CANCELLED" to "Cancelled").forEach { (value, label) ->
+                listOf(
+                    "ALL" to "All",
+                    "DETECTIONS" to "Threats",
+                    "NO_KNOWN_MATCH" to "No known match",
+                    "NOT_SCANNED" to "Not scanned",
+                    "NEEDS_REVIEW" to "Needs review",
+                    "CANCELLED" to "Cancelled"
+                ).forEach { (value, label) ->
                     FilterChip(selected = selectedFilter == value, onClick = { selectedFilter = value }, label = { Text(label) })
                 }
             }
