@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           android=false
-          build_apk=true
+          build_apk=false
           database=false
           feed=false
           release=false
@@ -66,6 +66,11 @@ jobs:
                 case "$file" in
                   app/*|core/*|scanner/*|feature/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml|.github/workflows/android-ci.yml)
                     android=true
+                    ;;
+                esac
+                case "$file" in
+                  app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                    build_apk=true
                     ;;
                 esac
                 case "$file" in
