@@ -14,4 +14,24 @@
     <string name="update_queued">Update queued</string>
     <string name="updating">Updating…</string>
     <string name="update_now">Update now</string>
+    <string name="device_security">Device security</string>
+    <string name="protection_at_glance">Your protection at a glance</string>
+    <string name="automatic_app_protection">Automatic app protection</string>
+    <string name="protection_tools">Protection tools</string>
+    <string name="no_flagged_permissions_match">No flagged permissions match this filter.</string>
+    <string name="permission_audit_hint">Review sensitive permissions requested by visible apps.</string>
+    <string name="security_activity">Security activity</string>
+    <string name="recent_scans_and_detections">Your recent scans and detections</string>
+    <string name="history_search_hint">Search app, file, threat, hash or error</string>
+    <string name="sort">Sort</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="load_older_scans">Load older scans</string>
+    <string name="protection_settings">Protection settings</string>
+    <string name="manage_definitions_settings">Manage virus definitions and scanner settings.</string>
+    <string name="virus_definitions">Virus definitions</string>
+    <string name="what_safescan_checks">What SafeScan checks</string>
+    <string name="protection_info">Protection info</string>
+    <string name="realtime_protection_inactive">Real-time protection inactive</string>
+    <string name="on_demand_scans_only">On-demand scans only</string>
+    <string name="local_scans_network_updates">Scans run locally. Updates require network access.</string>
 </resources>
