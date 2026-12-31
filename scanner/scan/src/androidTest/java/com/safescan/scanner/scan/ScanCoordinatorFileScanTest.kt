@@ -76,7 +76,7 @@ class ScanCoordinatorFileScanTest {
     @Test
     fun cancellingFileScanAfterStartPersistsCancelledSession() = runBlocking {
         val progress = coordinator().fileScan(
-            resolver,
+            context.contentResolver,
             listOf(SelectedDocument(documentUri("cancelled"), "cancelled.apk"))
         ).take(1).toList()
 
@@ -96,7 +96,7 @@ class ScanCoordinatorFileScanTest {
             override suspend fun find(sha256: String) =
                 if (sha256 == digest) ThreatMatch(sha256, "Test.File.Malware", "test-feed", "HIGH") else null
         }).fileScan(
-            resolver,
+            context.contentResolver,
             listOf(SelectedDocument(documentUri("malicious"), "malicious.apk"))
         ).toList()
 
@@ -114,7 +114,7 @@ class ScanCoordinatorFileScanTest {
     fun unreadableDocumentIsRecordedAndCountedAsError() = runBlocking {
         TestDocumentStore.unreadableIds += "unreadable"
         val progress = coordinator().fileScan(
-            resolver,
+            context.contentResolver,
             listOf(SelectedDocument(documentUri("unreadable"), "unreadable.apk"))
         ).toList()
 
@@ -133,13 +133,13 @@ class ScanCoordinatorFileScanTest {
         val uri = documentUri("cached")
         val coordinator = coordinator()
 
-        coordinator.fileScan(resolver, listOf(SelectedDocument(uri, "cached.apk"))).toList()
+        coordinator.fileScan(context.contentResolver, listOf(SelectedDocument(uri, "cached.apk"))).toList()
         assertEquals(1, TestDocumentStore.openCount)
         assertEquals(1, fingerprints.saved.size)
 
-        coordinator.fileScan(resolver, listOf(SelectedDocument(uri, "cached.apk"))).toList()
+        coordinator.fileScan(context.contentResolver, listOf(SelectedDocument(uri, "cached.apk"))).toList()
 
-        assertEquals("A matching URI, size and modified time should reuse the cached digest", 1, provider.openCount)
+        assertEquals("A matching URI, size and modified time should reuse the cached digest", 1, TestDocumentStore.openCount)
         assertEquals(2, sessions.sessions.size)
         assertTrue(sessions.sessions.all { it.status == "COMPLETED" })
     }
