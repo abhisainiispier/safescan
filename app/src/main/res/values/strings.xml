@@ -161,5 +161,4 @@
     <string name="permission_audit_completed">Permission audit completed. Reviewed %1$d of %2$d visible apps.</string>
     <string name="permission_audit_cancelled">Permission audit cancelled. Partial results are shown for %1$d apps reviewed.</string>
     <string name="permission_audit_failed">Permission audit failed: %1$s</string>
-    <string name="file_scan_could_not_start">File scan could not start</string>
 </resources>
