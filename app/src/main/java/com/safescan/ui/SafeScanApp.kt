@@ -798,11 +798,21 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
-                        val confirmedFindings = entry.findings.count { it.riskLevel == "MALICIOUS" }
-                        val uncheckedFindings = entry.findings.count { it.riskLevel == "NOT_SCANNED" }
-                        if (confirmedFindings > 0 || uncheckedFindings > 0) {
+                        val findingSummary = ScanHistoryVerdictSummary.from(
+                            entry.findings.map { it.riskLevel }
+                        )
+                        if (entry.findings.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                HistoryMetric("Threats", findingSummary.confirmedThreats.toString(), Modifier.weight(1f))
+                                HistoryMetric("No known match", findingSummary.noKnownMatch.toString(), Modifier.weight(1f))
+                                HistoryMetric("Not scanned", findingSummary.notScanned.toString(), Modifier.weight(1f))
+                            }
+                        } else {
                             Text(
-                                "Confirmed threats: $confirmedFindings  ·  Not scanned: $uncheckedFindings",
+                                "No item-level findings were saved for this scan.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
