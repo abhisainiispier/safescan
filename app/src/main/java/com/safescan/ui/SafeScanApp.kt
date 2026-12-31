@@ -737,23 +737,48 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
+                        val confirmedFindings = entry.findings.count { it.riskLevel == "MALICIOUS" }
+                        val uncheckedFindings = entry.findings.count { it.riskLevel == "NOT_SCANNED" }
+                        if (confirmedFindings > 0 || uncheckedFindings > 0) {
+                            Text(
+                                "Confirmed threats: $confirmedFindings  ·  Not scanned: $uncheckedFindings",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         entry.findings.forEach { finding ->
-                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(finding.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                                    StatusTag(finding.riskLevel)
-                                }
-                                Text(finding.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
-                                    OutlinedButton(onClick = { onFindingAction(finding) }) {
-                                        Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
+                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(finding.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                        StatusTag(finding.riskLevel)
                                     }
-                                } else if (finding.actionTaken != null) {
-                                    Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        when (finding.riskLevel.uppercase()) {
+                                            "MALICIOUS" -> "Confirmed signature match"
+                                            "NOT_SCANNED" -> "Not fully checked — this item has no safe/clean verdict."
+                                            else -> finding.itemType.replace('_', ' ')
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (finding.riskLevel == "MALICIOUS") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(finding.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    finding.sha256?.takeIf { it.isNotBlank() }?.let { hash ->
+                                        Text(
+                                            "SHA-256: $hash",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
+                                        OutlinedButton(onClick = { onFindingAction(finding) }) {
+                                            Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
+                                        }
+                                    } else if (finding.actionTaken != null) {
+                                        Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             }
-                        }
                         }
                     }
                 }
