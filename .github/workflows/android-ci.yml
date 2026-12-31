@@ -38,8 +38,8 @@ jobs:
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             android=true
+            build_apk=true
             database=true
-            scan_instrumentation=true
             feed=true
             release=true
           else
