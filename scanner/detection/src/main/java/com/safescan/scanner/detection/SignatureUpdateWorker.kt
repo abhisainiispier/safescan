@@ -60,12 +60,16 @@ class SignatureUpdateWorker @AssistedInject constructor(
             if (metadata.generatedAtEpochMillis > now + FUTURE_CLOCK_TOLERANCE_MS) {
                 return@withContext failedResult("The signed definition release date is too far in the future.")
             }
+            val installedCount = signatureDao.countForSource(SignatureUpdateConfig.SOURCE_ID)
+            val invalidInstalledCount = signatureDao.countInvalidForSource(SignatureUpdateConfig.SOURCE_ID)
+            val installedSourceValid = installedCount > 0 && invalidInstalledCount == 0
             when (
                 SignatureReleasePolicy.evaluate(
                     candidateVersion = metadata.version,
                     candidateGeneratedAt = metadata.generatedAtEpochMillis,
                     installedVersion = state.lastVersion,
-                    installedGeneratedAt = state.lastGeneratedAt
+                    installedGeneratedAt = state.lastGeneratedAt,
+                    installedSourceValid = installedSourceValid
                 )
             ) {
                 SignatureReleaseDecision.UP_TO_DATE ->

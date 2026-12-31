@@ -24,6 +24,23 @@ class SignatureReleasePolicyTest {
         )
     }
 
+
+    @Test
+    fun allowsReinstallOfSameVersionWhenInstalledSourceIsInvalid() {
+        assertEquals(
+            SignatureReleaseDecision.ACCEPT,
+            SignatureReleasePolicy.evaluate(8, 200, 8, 200, installedSourceValid = false)
+        )
+    }
+
+    @Test
+    fun doesNotReinstallSameVersionWhenInstalledSourceIsValid() {
+        assertEquals(
+            SignatureReleaseDecision.UP_TO_DATE,
+            SignatureReleasePolicy.evaluate(8, 200, 8, 200, installedSourceValid = true)
+        )
+    }
+
     @Test
     fun acceptsHigherVersionWithNonDecreasingGenerationTimestamp() {
         assertEquals(

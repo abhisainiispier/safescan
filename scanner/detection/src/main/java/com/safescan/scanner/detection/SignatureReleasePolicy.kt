@@ -6,9 +6,11 @@ internal object SignatureReleasePolicy {
         candidateVersion: Long,
         candidateGeneratedAt: Long,
         installedVersion: Long,
-        installedGeneratedAt: Long
+        installedGeneratedAt: Long,
+        installedSourceValid: Boolean = true
     ): SignatureReleaseDecision = when {
-        candidateVersion <= installedVersion -> SignatureReleaseDecision.UP_TO_DATE
+        candidateVersion < installedVersion -> SignatureReleaseDecision.UP_TO_DATE
+        candidateVersion == installedVersion && installedSourceValid -> SignatureReleaseDecision.UP_TO_DATE
         candidateGeneratedAt < installedGeneratedAt -> SignatureReleaseDecision.REJECT_GENERATION_ROLLBACK
         else -> SignatureReleaseDecision.ACCEPT
     }
