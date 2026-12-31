@@ -252,7 +252,7 @@ private fun SmartScanScreen(
                             modifier = Modifier.size(42.dp)
                         )
                         Text(
-                            if (scanState.running) "${(animatedProgress * 100).toInt()}%" else if (scanState.hasScanResult) "Complete" else "Ready",
+                            if (scanState.running) "${(animatedProgress * 100).toInt()}%" else if (scanState.hasScanResult) stringResource(R.string.complete) else stringResource(R.string.ready),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -270,9 +270,9 @@ private fun SmartScanScreen(
             when {
                 scanState.running -> scanState.title
                 !scanState.hasScanResult -> scanState.title
-                scanState.detections > 0 -> "Threats found"
-                scanState.errors > 0 -> "Scan needs review"
-                else -> "Scan complete"
+                scanState.detections > 0 -> stringResource(R.string.threats_found)
+                scanState.errors > 0 -> stringResource(R.string.scan_needs_review)
+                else -> stringResource(R.string.scan_complete)
             },
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
@@ -285,8 +285,8 @@ private fun SmartScanScreen(
             Text(stringResource(R.string.currently_checking, scanState.latestItem ?: ""), style = MaterialTheme.typography.bodySmall)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricPill("Threats", if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
-            MetricPill("Review", if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
+            MetricPill(stringResource(R.string.threats), if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
+            MetricPill(stringResource(R.string.review), if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
         }
         if (scanState.running) {
             OutlinedButton(onClick = onCancelScan, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -342,9 +342,9 @@ private fun HomeScreen(
                             Text(when {
                                 scanState.running -> scanState.title
                                 !scanState.hasScanResult -> scanState.title
-                                scanState.detections > 0 -> "Threats detected"
+                                scanState.detections > 0 -> stringResource(R.string.threats_detected)
                                 scanState.errors > 0 -> "Scan needs review"
-                                else -> "No known signature matches"
+                                else -> stringResource(R.string.no_known_signature_matches)
                             }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
                                 when {
@@ -723,7 +723,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             ) {
                 listOf(
                     "ALL" to "All",
-                    "DETECTIONS" to "Threats",
+                    "DETECTIONS" to stringResource(R.string.threats),
                     "NO_KNOWN_MATCH" to "No known match",
                     "NOT_SCANNED" to "Not scanned",
                     "NEEDS_REVIEW" to "Needs review",
@@ -743,8 +743,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 listOf(
                     "NEWEST" to "Newest",
                     "OLDEST" to "Oldest",
-                    "THREATS" to "Most threats",
-                    "REVIEW" to "Needs review"
+                    "THREATS" to stringResource(R.string.most_threats),
+                    "REVIEW" to stringResource(R.string.needs_review)
                 ).forEach { (value, label) ->
                     FilterChip(
                         selected = selectedSort == value,
@@ -770,14 +770,14 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             when {
                                 history.isEmpty() -> "NO SCANS"
                                 detectionTotal > 0 -> "KNOWN THREATS"
-                                reviewTotal > 0 -> "REVIEW NEEDED"
+                                reviewTotal > 0 -> stringResource(R.string.review_needed).uppercase()
                                 else -> "NO KNOWN MATCHES"
                             }
                         )
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HistoryMetric("Threats", detectionTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric(stringResource(R.string.threats), detectionTotal.toString(), Modifier.weight(1f))
                         HistoryMetric("No known match", noKnownMatchTotal.toString(), Modifier.weight(1f))
                         HistoryMetric("Not scanned", notScannedTotal.toString(), Modifier.weight(1f))
                     }
@@ -827,7 +827,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         }
                         Text(stringResource(if (history.isEmpty()) R.string.no_scans_yet else R.string.no_matching_scans), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            if (history.isEmpty()) "Completed scans will appear here." else "Try a different filter or search term.",
+                            if (history.isEmpty()) stringResource(R.string.completed_scans_hint) else stringResource(R.string.different_filter_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1070,10 +1070,10 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         )
                         Text(
                             when (freshness) {
-                                SignatureFreshnessPolicy.Freshness.UNKNOWN -> "Definition age: unknown — no verified release timestamp"
-                                SignatureFreshnessPolicy.Freshness.FRESH -> "Definition feed is recent"
-                                SignatureFreshnessPolicy.Freshness.AGING -> "Definition feed is aging — check for updates"
-                                SignatureFreshnessPolicy.Freshness.STALE -> "Definition feed is stale — update recommended"
+                                SignatureFreshnessPolicy.Freshness.UNKNOWN -> stringResource(R.string.definition_age_unknown)
+                                SignatureFreshnessPolicy.Freshness.FRESH -> stringResource(R.string.definition_feed_recent)
+                                SignatureFreshnessPolicy.Freshness.AGING -> stringResource(R.string.definition_feed_aging)
+                                SignatureFreshnessPolicy.Freshness.STALE -> stringResource(R.string.definition_feed_stale)
                                 SignatureFreshnessPolicy.Freshness.INVALID -> "Definition timestamp is invalid — update required"
                             },
                             style = MaterialTheme.typography.bodySmall,
