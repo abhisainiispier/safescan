@@ -141,7 +141,7 @@ class ScanCoordinator @Inject constructor(
                 emit(ScanProgress.ItemCompleted(scanId, index + 1, documents.size, document.displayName, ScanRisk.NOT_SCANNED))
             }
         }
-        finish(scanId, scanned, detections, errors, preScanWarnings)
+        finish(scanId, scanned, detections, errors)
         emit(ScanProgress.Finished(scanId, scanned, detections, errors))
         } catch (cancelled: CancellationException) {
             markCancelled(scanId, scanned)
@@ -337,21 +337,15 @@ class ScanCoordinator @Inject constructor(
         }
     }
 
-    private suspend fun finish(
-        scanId: String,
-        scanned: Int,
-        detections: Int,
-        errors: Int,
-        warnings: List<String> = emptyList()
-    ) {
+    private suspend fun finish(scanId: String, scanned: Int, detections: Int, errors: Int) {
         val session = sessionDao.findById(scanId) ?: return
         sessionDao.insertOrReplace(
             session.copy(
                 completedAtEpochMillis = System.currentTimeMillis(),
-                status = ScanCompletenessPolicy.status(errors, warnings),
+                status = if (errors == 0) "COMPLETED" else "COMPLETED_WITH_ERRORS",
                 scannedItemCount = scanned,
                 detectionCount = detections,
-                errorMessage = ScanCompletenessPolicy.message(errors, warnings)
+                errorMessage = if (errors > 0) "$errors item(s) could not be fully scanned" else null
             )
         )
     }

@@ -161,8 +161,12 @@ jobs:
         if: steps.changes.outputs.android == 'true' || steps.changes.outputs.build_apk == 'true'
         run: gradle wrapper --gradle-version 9.6.0 --distribution-type bin
 
+      - name: Assemble debug APK and run unit tests
+        if: steps.changes.outputs.unit_tests == 'true' && steps.changes.outputs.build_apk == 'true'
+        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
+
       - name: Run unit tests
-        if: steps.changes.outputs.unit_tests == 'true'
+        if: steps.changes.outputs.unit_tests == 'true' && steps.changes.outputs.build_apk != 'true'
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Compile Android instrumentation tests
@@ -174,7 +178,7 @@ jobs:
         run: ./gradlew :core:database:compileDebugAndroidTestKotlin --stacktrace
 
       - name: Assemble debug APK
-        if: steps.changes.outputs.build_apk == 'true'
+        if: steps.changes.outputs.build_apk == 'true' && steps.changes.outputs.unit_tests != 'true'
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Assemble minified release APK
