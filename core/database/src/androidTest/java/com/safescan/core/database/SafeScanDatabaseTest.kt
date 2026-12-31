@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.content.Context
 import com.safescan.core.database.entity.FileFingerprintEntity
+import com.safescan.core.database.entity.MalwareSignatureEntity
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.entity.ScanSessionEntity
 import org.junit.After
@@ -64,6 +65,56 @@ class SafeScanDatabaseTest {
         assertNull(findingDao.findById(findingId))
     }
 
+    @Test
+    fun replacingSignatureSourceInstallsCompleteVerifiedSnapshot() = kotlinx.coroutines.runBlocking {
+        val dao = database.malwareSignatureDao()
+        val source = "test-source"
+        val first = signature("a".repeat(64), source, "First test threat")
+        val second = signature("b".repeat(64), source, "Second test threat")
+
+        val installed = dao.replaceSource(source, listOf(first, second))
+
+        assertEquals(2, installed)
+        assertEquals(2, dao.countForSource(source))
+        assertEquals(0, dao.countInvalidForSource(source))
+        assertEquals(first, dao.findByHash(first.sha256))
+        assertEquals(second, dao.findByHash(second.sha256))
+    }
+
+    @Test
+    fun failedReplacementRollsBackAndPreservesPreviousSnapshot() = kotlinx.coroutines.runBlocking {
+        val dao = database.malwareSignatureDao()
+        val source = "test-source"
+        val previous = signature("a".repeat(64), source, "Previously installed threat")
+        val replacement = signature("b".repeat(64), source, "Replacement threat")
+        dao.replaceSource(source, listOf(previous))
+
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER reject_test_signature BEFORE INSERT ON malware_signatures " +
+                "WHEN NEW.sha256 = '${replacement.sha256}' " +
+                "BEGIN SELECT RAISE(ABORT, 'forced test insert failure'); END"
+        )
+
+        try {
+            dao.replaceSource(source, listOf(replacement))
+            throw AssertionError("Expected forced insert failure")
+        } catch (expected: android.database.SQLException) {
+            // The transaction must restore the previous source snapshot.
+        }
+
+        assertEquals(1, dao.countForSource(source))
+        assertEquals(previous, dao.findByHash(previous.sha256))
+        assertNull(dao.findByHash(replacement.sha256))
+        assertEquals(0, dao.countInvalidForSource(source))
+    }
+
+    private fun signature(hash: String, source: String, name: String) = MalwareSignatureEntity(
+        sha256 = hash,
+        threatName = name,
+        source = source,
+        updatedAtEpochMillis = 1_700_000_000_000L,
+        confidence = "known"
+    )
     @Test
     fun fileFingerprintCanBeSavedReadAndCleared() = kotlinx.coroutines.runBlocking {
         val dao = database.fileFingerprintDao()
