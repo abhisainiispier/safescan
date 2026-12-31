@@ -1120,7 +1120,7 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                             SignatureUpdateScheduler.updateNow(context)
                             android.widget.Toast.makeText(
                                 context,
-                                "Update check queued. Waiting for network if needed.",
+                                context.getString(R.string.update_check_queued),
                                 android.widget.Toast.LENGTH_LONG
                             ).show()
                         },
@@ -1131,9 +1131,9 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(
                             when (activeUpdate?.state) {
-                                WorkInfo.State.ENQUEUED -> "  UPDATE QUEUED"
-                                WorkInfo.State.RUNNING -> "  UPDATING…"
-                                else -> "  UPDATE NOW"
+                                WorkInfo.State.ENQUEUED -> "  " + stringResource(R.string.update_queued)
+                                WorkInfo.State.RUNNING -> "  " + stringResource(R.string.updating)
+                                else -> "  " + stringResource(R.string.update_now)
                             },
                             fontWeight = FontWeight.Bold
                         )
