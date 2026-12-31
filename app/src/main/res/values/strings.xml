@@ -209,4 +209,11 @@
     <string name="scan_status_format">Scan status: %1$s.</string>
     <string name="in_progress">In progress</string>
 
+    <string name="checking_installed_apps_for_threats">Checking installed apps for known threats</string>
+    <string name="items_checked_progress">%1$d of %2$d items checked</string>
+    <string name="scanning_status">Scanning</string>
+    <string name="queued_status">Queued</string>
+    <string name="completed_status">Completed</string>
+    <string name="skipped_status">Skipped</string>
+    <string name="review_status">Review</string>
 </resources>
