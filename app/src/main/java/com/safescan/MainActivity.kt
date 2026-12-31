@@ -157,13 +157,13 @@ class MainActivity : ComponentActivity() {
     private fun startQuickScan() {
         if (mutableScanState.value.running) return
         activeScanJob = lifecycleScope.launch {
-            mutableScanState.value = DashboardScanState(running = true, title = "Quick scan in progress")
+            mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.quick_scan_in_progress))
             try {
                 stopPermissionAudit()
                 val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
                 if (apps.isEmpty()) {
                     mutableScanState.value = DashboardScanState(
-                        title = "No visible apps found",
+                        title = getString(R.string.no_visible_apps_found),
                         message = "Android did not return any launchable apps to scan. You can still scan selected files or folders."
                     )
                     return@launch
@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
                 onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
-                mutableScanState.value = DashboardScanState(title = "Scan could not start", message = error.message ?: "Unexpected scan error")
+                mutableScanState.value = DashboardScanState(title = getString(R.string.scan_could_not_start), message = error.message ?: getString(R.string.unexpected_scan_error))
             } finally {
                 activeScanJob = null
             }
@@ -183,7 +183,7 @@ class MainActivity : ComponentActivity() {
     private fun startFolderScan(treeUri: Uri) {
         if (mutableScanState.value.running) return
         activeScanJob = lifecycleScope.launch {
-            mutableScanState.value = DashboardScanState(running = true, title = "Folder scan in progress")
+            mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.folder_scan_in_progress))
             try {
                 stopPermissionAudit()
                 try {
@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (documents.isEmpty()) {
                     val message = "No readable files were found. Choose another folder or select files individually."
-                    mutableScanState.value = DashboardScanState(title = "No files found", message = message)
+                    mutableScanState.value = DashboardScanState(title = getString(R.string.no_files_found), message = message)
                     showFileScanMessage(message)
                     return@launch
                 }
@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
                 throw cancelled
             } catch (error: Exception) {
                 val message = "Folder scan failed: " + (error.message ?: "unexpected error") + ". Check access and retry."
-                mutableScanState.value = DashboardScanState(title = "File scan could not start", message = message)
+                mutableScanState.value = DashboardScanState(title = getString(R.string.file_scan_could_not_start), message = message)
                 showFileScanMessage(message)
             } finally {
                 activeScanJob = null
@@ -224,7 +224,7 @@ class MainActivity : ComponentActivity() {
     private fun startSelectedFileScan(uris: List<Uri>) {
         if (mutableScanState.value.running) return
         activeScanJob = lifecycleScope.launch {
-            mutableScanState.value = DashboardScanState(running = true, title = "Selected file scan in progress")
+            mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.selected_file_scan_in_progress))
             try {
                 stopPermissionAudit()
                 val persistedUris = mutableSetOf<String>()
@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (documents.isEmpty()) {
                     val message = "No files were selected. Choose at least one file to retry."
-                    mutableScanState.value = DashboardScanState(title = "No files selected", message = message)
+                    mutableScanState.value = DashboardScanState(title = getString(R.string.no_files_selected), message = message)
                     showFileScanMessage(message)
                     return@launch
                 }
@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
     private fun onScanCancelled() {
         mutableScanState.value = mutableScanState.value.copy(
             running = false,
-            title = "Scan cancelled",
+            title = getString(R.string.scan_cancelled),
             message = "The scan was stopped. Any results already saved remain in scan history; cancellation during preparation may occur before a history record is created."
         )
     }
@@ -288,7 +288,7 @@ class MainActivity : ComponentActivity() {
     private fun cancelScan() {
         val job = activeScanJob ?: return
         mutableScanState.value = mutableScanState.value.copy(
-            title = "Stopping scan",
+            title = getString(R.string.stopping_scan),
             message = "Finishing the cancellation and saving scan history."
         )
         job.cancel()
