@@ -764,6 +764,13 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                         color = if (finding.riskLevel == "MALICIOUS") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(finding.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (finding.riskLevel.equals("NOT_SCANNED", ignoreCase = true)) {
+                                        Text(
+                                            "Suggested next step: ${ScanFindingGuidance.forReason(finding.reason)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.tertiary
+                                        )
+                                    }
                                     finding.sha256?.takeIf { it.isNotBlank() }?.let { hash ->
                                         Text(
                                             "SHA-256: $hash",
