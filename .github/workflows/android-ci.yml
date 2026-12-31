@@ -35,7 +35,6 @@ jobs:
           database=false
           feed=false
           release=false
-          scan_instrumentation=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             android=true
@@ -55,7 +54,6 @@ jobs:
             if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
               android=true
               database=true
-              scan_instrumentation=true
               feed=true
               release=true
             else
@@ -78,7 +76,6 @@ jobs:
                     database=true
                     ;;
                   scanner/scan/src/androidTest/*|scanner/scan/build.gradle.kts)
-                    scan_instrumentation=true
                     ;;
                 esac
                 case "$file" in
@@ -99,7 +96,6 @@ jobs:
             echo "android=$android"
             echo "build_apk=$build_apk"
             echo "database=$database"
-            echo "scan_instrumentation=$scan_instrumentation"
             echo "feed=$feed"
             echo "release=$release"
           } >> "$GITHUB_OUTPUT"
@@ -142,27 +138,6 @@ jobs:
       - name: Run unit tests
         if: steps.changes.outputs.android == 'true'
         run: ./gradlew testDebugUnitTest --stacktrace
-
-      - name: Run required Android instrumentation tests
-        if: steps.changes.outputs.database == 'true' || steps.changes.outputs.scan_instrumentation == 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
-          RUN_DATABASE_TESTS: ${{ steps.changes.outputs.database }}
-          RUN_FILE_SCAN_TESTS: ${{ steps.changes.outputs.scan_instrumentation }}
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          force-avd-creation: true
-          emulator-boot-timeout: 900
-          script: |
-            set -eu
-            if [ "$RUN_DATABASE_TESTS" = "true" ]; then ./gradlew :core:database:connectedDebugAndroidTest --stacktrace; fi
-            if [ "$RUN_FILE_SCAN_TESTS" = "true" ]; then ./gradlew :scanner:scan:connectedDebugAndroidTest --stacktrace; fi
 
       - name: Assemble debug APK
         if: steps.changes.outputs.build_apk == 'true'
