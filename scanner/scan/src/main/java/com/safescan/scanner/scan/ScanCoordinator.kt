@@ -130,7 +130,7 @@ class ScanCoordinator @Inject constructor(
                         displayName = document.displayName,
                         documentUri = document.uri.toString(),
                         riskLevel = "NOT_SCANNED",
-                        reason = "Could not read or analyse this document: ${error.javaClass.simpleName}",
+                        reason = "The selected document could not be opened as a readable byte stream. Access may have been revoked or the provider may expose an unsupported virtual format (${error.javaClass.simpleName}).",
                         detectedAtEpochMillis = System.currentTimeMillis()
                     )
                 )
