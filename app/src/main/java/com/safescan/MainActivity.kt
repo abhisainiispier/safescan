@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
     private fun startQuickScan() {
         if (mutableScanState.value.running) return
         activeScanJob = lifecycleScope.launch {
-            mutableScanState.value = DashboardScanState(running = true, title = "Quick scan starting")
+            mutableScanState.value = DashboardScanState(running = true, title = "Quick scan in progress")
             try {
                 stopPermissionAudit()
                 val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
     private fun startFolderScan(treeUri: Uri) {
         if (mutableScanState.value.running) return
         activeScanJob = lifecycleScope.launch {
-            mutableScanState.value = DashboardScanState(running = true, title = "Preparing folder scan")
+            mutableScanState.value = DashboardScanState(running = true, title = "Folder scan in progress")
             try {
                 stopPermissionAudit()
                 try {
@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
     private fun startSelectedFileScan(uris: List<Uri>) {
         if (mutableScanState.value.running) return
         activeScanJob = lifecycleScope.launch {
-            mutableScanState.value = DashboardScanState(running = true, title = "Preparing file scan")
+            mutableScanState.value = DashboardScanState(running = true, title = "Selected file scan in progress")
             try {
                 stopPermissionAudit()
                 val persistedUris = mutableSetOf<String>()
@@ -288,10 +288,11 @@ class MainActivity : ComponentActivity() {
 
     private fun onScanProgress(progress: ScanProgress) {
         when (progress) {
-            is ScanProgress.Started -> mutableScanState.value = DashboardScanState(
+            is ScanProgress.Started -> mutableScanState.value = mutableScanState.value.copy(
                 running = true,
-                title = "Scan in progress",
-                total = progress.totalItems
+                completed = 0,
+                total = progress.totalItems,
+                latestItem = null
             )
             is ScanProgress.ItemCompleted -> mutableScanState.value = mutableScanState.value.copy(
                 completed = progress.completed,
