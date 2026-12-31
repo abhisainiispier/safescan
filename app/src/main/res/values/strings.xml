@@ -138,4 +138,28 @@
     <string name="history_summary">%1$d recent scans · %2$d items checked. No known match does not guarantee an item is safe.</string>
     <string name="scans_need_review">%1$d scan(s) need review because they were incomplete or had items that could not be checked.</string>
     <string name="no_known_matches_recorded">No known signature matches were recorded. This is not a guarantee that the device or its files are malware-free.</string>
+
+    <string name="folder_selection_cancelled">Folder selection cancelled. Your current screen has been kept.</string>
+    <string name="no_files_selected_retry">No files selected. Choose a file to retry.</string>
+    <string name="scan_already_running">A scan is already running. Cancel it before starting another scan.</string>
+    <string name="folder_access_expired">Folder access expired. Please grant access again.</string>
+    <string name="saved_files_inaccessible">One or more saved files are no longer accessible. Select the files again so every chosen file can be scanned.</string>
+    <string name="no_launchable_apps">Android did not return any launchable apps to scan. You can still scan selected files or folders.</string>
+    <string name="no_readable_files">No readable files were found. Choose another folder or select files individually.</string>
+    <string name="folder_scan_failed">Folder scan failed: %1$s. Check access and retry.</string>
+    <string name="selected_file">Selected file</string>
+    <string name="choose_at_least_one_file">No files were selected. Choose at least one file to retry.</string>
+    <string name="file_scan_failed">File scan failed: %1$s. Choose the file again to retry.</string>
+    <string name="scan_stopped_history_saved">The scan was stopped. Any results already saved remain in scan history; cancellation during preparation may occur before a history record is created.</string>
+    <string name="saving_scan_history">Finishing the cancellation and saving scan history.</string>
+    <string name="scan_result_counts">Checked %1$d items. %2$d confirmed matches; %3$d item(s) could not be fully scanned.</string>
+    <string name="file_deletion_accepted">The document provider accepted the file deletion.</string>
+    <string name="file_deletion_not_completed">The document provider did not delete the file.</string>
+    <string name="action_not_completed">Action could not be completed: %1$s</string>
+    <string name="wait_for_scan_before_audit">Wait for the current scan to finish before starting a permission audit.</string>
+    <string name="preparing_permission_audit">Preparing permission audit.</string>
+    <string name="permission_audit_completed">Permission audit completed. Reviewed %1$d of %2$d visible apps.</string>
+    <string name="permission_audit_cancelled">Permission audit cancelled. Partial results are shown for %1$d apps reviewed.</string>
+    <string name="permission_audit_failed">Permission audit failed: %1$s</string>
+    <string name="file_scan_could_not_start">File scan could not start</string>
 </resources>
