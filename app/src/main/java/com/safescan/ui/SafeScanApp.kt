@@ -78,6 +78,7 @@ import androidx.work.WorkManager
 import com.safescan.scanner.detection.SignatureUpdateConfig
 import com.safescan.scanner.detection.SignatureUpdateState
 import com.safescan.scanner.detection.SignatureUpdateScheduler
+import com.safescan.scanner.detection.SignatureFreshnessPolicy
 import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
 import com.safescan.core.database.repository.ScanHistoryRepository
@@ -865,9 +866,41 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         StatusTag(if (configured) "CONFIGURED" else "UNAVAILABLE")
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    val freshness = SignatureFreshnessPolicy.evaluate(
+                        generatedAtEpochMillis = state.lastGeneratedAt,
+                        nowEpochMillis = System.currentTimeMillis()
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Database v${state.lastVersion}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(if (state.lastSuccessfulAt > 0L) "Updated: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (state.lastSuccessfulAt > 0L) "Last installed: ${formatTimestamp(state.lastSuccessfulAt)}" else "No successful update yet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            when (freshness) {
+                                SignatureFreshnessPolicy.Freshness.UNKNOWN -> "Definition age: unknown — no verified release timestamp"
+                                SignatureFreshnessPolicy.Freshness.FRESH -> "Definition feed is recent"
+                                SignatureFreshnessPolicy.Freshness.AGING -> "Definition feed is aging — check for updates"
+                                SignatureFreshnessPolicy.Freshness.STALE -> "Definition feed is stale — update recommended"
+                                SignatureFreshnessPolicy.Freshness.INVALID -> "Definition timestamp is invalid — update required"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = when (freshness) {
+                                SignatureFreshnessPolicy.Freshness.FRESH -> MaterialTheme.colorScheme.primary
+                                SignatureFreshnessPolicy.Freshness.AGING -> MaterialTheme.colorScheme.tertiary
+                                SignatureFreshnessPolicy.Freshness.STALE,
+                                SignatureFreshnessPolicy.Freshness.INVALID -> MaterialTheme.colorScheme.error
+                                SignatureFreshnessPolicy.Freshness.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        if (state.lastGeneratedAt > 0L) {
+                            Text(
+                                "Signed feed generated: ${formatTimestamp(state.lastGeneratedAt)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     Text(if (configured) "Automatic updates scheduled every 24 hours" else "Signed database feed is not configured", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     updateStatus?.let { status ->
