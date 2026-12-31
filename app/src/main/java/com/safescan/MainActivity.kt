@@ -11,6 +11,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
 import androidx.lifecycle.lifecycleScope
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.scanner.permissions.AppPermissionAudit
@@ -18,10 +23,9 @@ import com.safescan.scanner.permissions.PermissionAuditEngine
 import com.safescan.scanner.scan.InstalledAppSource
 import com.safescan.scanner.scan.SafDocumentTreeWalker
 import com.safescan.scanner.scan.SavedDocumentSelectionPolicy
-import com.safescan.scanner.scan.ScanCoordinator
 import com.safescan.scanner.scan.ThreatActionHandler
+import com.safescan.scanner.scan.UserInitiatedScanWorker
 import com.safescan.core.database.entity.ScanFindingEntity
-import com.safescan.scanner.scan.ScanProgress
 import com.safescan.ui.DashboardScanState
 import com.safescan.ui.SafeScanApp
 import com.safescan.ui.theme.SafeScanTheme
@@ -42,7 +46,6 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     @Inject lateinit var historyRepository: ScanHistoryRepository
     @Inject lateinit var installedAppSource: InstalledAppSource
-    @Inject lateinit var scanCoordinator: ScanCoordinator
     @Inject lateinit var threatActionHandler: ThreatActionHandler
     @Inject lateinit var documentTreeWalker: SafDocumentTreeWalker
     @Inject lateinit var permissionAuditEngine: PermissionAuditEngine
@@ -51,7 +54,6 @@ class MainActivity : ComponentActivity() {
     private val mutableAudits = MutableStateFlow<List<AppPermissionAudit>>(emptyList())
     private val scanState = mutableScanState.asStateFlow()
     private val audits = mutableAudits.asStateFlow()
-    private var activeScanJob: Job? = null
     private var permissionAuditJob: Job? = null
 
     private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
@@ -69,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        observeUserScanWork()
 
         setContent {
             val currentScan = scanState.collectAsStateWithLifecycle().value
@@ -156,33 +159,87 @@ class MainActivity : ComponentActivity() {
 
     private fun startQuickScan() {
         if (mutableScanState.value.running) return
-        activeScanJob = lifecycleScope.launch {
+        lifecycleScope.launch {
+            stopPermissionAudit()
             mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.quick_scan_in_progress))
-            try {
-                stopPermissionAudit()
-                val apps = withContext(Dispatchers.IO) { installedAppSource.getInstalledApps() }
-                if (apps.isEmpty()) {
-                    mutableScanState.value = DashboardScanState(
-                        title = getString(R.string.no_visible_apps_found),
-                        message = getString(R.string.no_launchable_apps)
-                    )
-                    return@launch
+            enqueueUserScan(UserInitiatedScanWorker.KIND_QUICK)
+        }
+    }
+
+    private fun enqueueUserScan(kind: String, documents: List<com.safescan.scanner.scan.SelectedDocument> = emptyList()) {
+        val input = Data.Builder()
+            .putString(UserInitiatedScanWorker.KEY_KIND, kind)
+            .putStringArray(UserInitiatedScanWorker.KEY_URIS, documents.map { it.uri.toString() }.toTypedArray())
+            .putStringArray(UserInitiatedScanWorker.KEY_NAMES, documents.map { it.displayName }.toTypedArray())
+            .build()
+        val request = OneTimeWorkRequestBuilder<UserInitiatedScanWorker>()
+            .setInputData(input)
+            .addTag(UserInitiatedScanWorker.TAG)
+            .build()
+        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+            UserInitiatedScanWorker.UNIQUE_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+
+    private fun observeUserScanWork() {
+        lifecycleScope.launch {
+            WorkManager.getInstance(applicationContext)
+                .getWorkInfosForUniqueWorkFlow(UserInitiatedScanWorker.UNIQUE_WORK_NAME)
+                .collect { workInfos ->
+                    val work = workInfos.firstOrNull() ?: return@collect
+                    when (work.state) {
+                        WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
+                            mutableScanState.value = mutableScanState.value.copy(running = true, title = getString(R.string.scan_queued))
+                        }
+                        WorkInfo.State.RUNNING -> {
+                            val progress = work.progress
+                            mutableScanState.value = mutableScanState.value.copy(
+                                running = true,
+                                completed = progress.getInt(UserInitiatedScanWorker.KEY_COMPLETED, 0),
+                                total = progress.getInt(UserInitiatedScanWorker.KEY_TOTAL, 0),
+                                latestItem = progress.getString(UserInitiatedScanWorker.KEY_CURRENT),
+                                detections = progress.getInt(UserInitiatedScanWorker.KEY_DETECTIONS, 0),
+                                errors = progress.getInt(UserInitiatedScanWorker.KEY_ERRORS, 0),
+                                title = getString(R.string.scan_in_progress_label)
+                            )
+                        }
+                        WorkInfo.State.SUCCEEDED -> {
+                            val output = work.outputData
+                            val scanned = output.getInt(UserInitiatedScanWorker.KEY_SCANNED, 0)
+                            val detections = output.getInt(UserInitiatedScanWorker.KEY_DETECTIONS, 0)
+                            val errors = output.getInt(UserInitiatedScanWorker.KEY_ERRORS, 0)
+                            mutableScanState.value = DashboardScanState(
+                                title = if (detections > 0) getString(R.string.scan_completed_detections) else getString(R.string.scan_completed),
+                                completed = scanned,
+                                total = scanned,
+                                detections = detections,
+                                errors = errors,
+                                hasScanResult = true,
+                                message = getString(R.string.scan_result_counts, scanned, detections, errors)
+                            )
+                        }
+                        WorkInfo.State.FAILED -> {
+                            val message = work.outputData.getString(UserInitiatedScanWorker.KEY_ERROR)
+                                ?: getString(R.string.unexpected_scan_error)
+                            mutableScanState.value = DashboardScanState(title = getString(R.string.scan_could_not_start), message = message)
+                        }
+                        WorkInfo.State.CANCELLED -> {
+                            mutableScanState.value = mutableScanState.value.copy(
+                                running = false,
+                                title = getString(R.string.scan_cancelled),
+                                message = getString(R.string.scan_stopped_history_saved)
+                            )
+                        }
+                    }
                 }
-                scanCoordinator.quickScan(apps).collect(::onScanProgress)
-            } catch (cancelled: CancellationException) {
-                onScanCancelled()
-                throw cancelled
-            } catch (error: Exception) {
-                mutableScanState.value = DashboardScanState(title = getString(R.string.scan_could_not_start), message = error.message ?: getString(R.string.unexpected_scan_error))
-            } finally {
-                activeScanJob = null
-            }
         }
     }
 
     private fun startFolderScan(treeUri: Uri) {
         if (mutableScanState.value.running) return
-        activeScanJob = lifecycleScope.launch {
+        lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.folder_scan_in_progress))
             try {
                 stopPermissionAudit()
@@ -207,23 +264,20 @@ class MainActivity : ComponentActivity() {
                     showFileScanMessage(message)
                     return@launch
                 }
-                scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
+                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents)
             } catch (cancelled: CancellationException) {
-                onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
                 val message = getString(R.string.folder_scan_failed, error.message ?: getString(R.string.unexpected_scan_error))
                 mutableScanState.value = DashboardScanState(title = getString(R.string.file_scan_could_not_start), message = message)
                 showFileScanMessage(message)
-            } finally {
-                activeScanJob = null
             }
         }
     }
 
     private fun startSelectedFileScan(uris: List<Uri>) {
         if (mutableScanState.value.running) return
-        activeScanJob = lifecycleScope.launch {
+        lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.selected_file_scan_in_progress))
             try {
                 stopPermissionAudit()
@@ -263,60 +317,23 @@ class MainActivity : ComponentActivity() {
                     showFileScanMessage(message)
                     return@launch
                 }
-                scanCoordinator.fileScan(contentResolver, documents).collect(::onScanProgress)
+                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents)
             } catch (cancelled: CancellationException) {
-                onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
                 val message = getString(R.string.file_scan_failed, error.message ?: getString(R.string.unexpected_scan_error))
                 mutableScanState.value = DashboardScanState(title = getString(R.string.file_scan_could_not_start), message = message)
                 showFileScanMessage(message)
-            } finally {
-                activeScanJob = null
             }
         }
     }
 
-    private fun onScanCancelled() {
-        mutableScanState.value = mutableScanState.value.copy(
-            running = false,
-            title = getString(R.string.scan_cancelled),
-            message = getString(R.string.scan_stopped_history_saved)
-        )
-    }
-
     private fun cancelScan() {
-        val job = activeScanJob ?: return
         mutableScanState.value = mutableScanState.value.copy(
             title = getString(R.string.stopping_scan),
             message = getString(R.string.saving_scan_history)
         )
-        job.cancel()
-    }
-
-    private fun onScanProgress(progress: ScanProgress) {
-        when (progress) {
-            is ScanProgress.Started -> mutableScanState.value = mutableScanState.value.copy(
-                running = true,
-                completed = 0,
-                total = progress.totalItems,
-                latestItem = null
-            )
-            is ScanProgress.ItemCompleted -> mutableScanState.value = mutableScanState.value.copy(
-                completed = progress.completed,
-                total = progress.total,
-                latestItem = progress.name
-            )
-            is ScanProgress.Finished -> mutableScanState.value = DashboardScanState(
-                title = if (progress.detections > 0) getString(R.string.scan_completed_detections) else getString(R.string.scan_completed),
-                completed = progress.scanned,
-                total = progress.scanned,
-                detections = progress.detections,
-                errors = progress.errors,
-                hasScanResult = true,
-                message = getString(R.string.scan_result_counts, progress.scanned, progress.detections, progress.errors)
-            )
-        }
+        WorkManager.getInstance(applicationContext).cancelUniqueWork(UserInitiatedScanWorker.UNIQUE_WORK_NAME)
     }
 
     private fun performFindingAction(finding: ScanFindingEntity) {

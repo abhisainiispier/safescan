@@ -176,7 +176,7 @@ fun SafeScanApp(
     ) { innerPadding ->
         when (activeTab) {
             AppTab.HOME -> HomeScreen(innerPadding, scanState, automaticScanWork, permissionAudits, onQuickScan, onCancelScan, onFolderScan = { selectedTab = AppTab.SCAN.name; onFolderScan() }, onIndividualFileScan = { selectedTab = AppTab.SCAN.name; onIndividualFileScan() }, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
-            AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan)
+            AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan, onUpdateNow = { SignatureUpdateScheduler.updateNow(context); selectedTab = AppTab.SETTINGS.name })
             AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
@@ -203,7 +203,8 @@ private fun SmartScanScreen(
     contentPadding: PaddingValues,
     scanState: DashboardScanState,
     onQuickScan: () -> Unit,
-    onCancelScan: () -> Unit
+    onCancelScan: () -> Unit,
+    onUpdateNow: () -> Unit
 ) {
     val targetProgress = if (scanState.running) scanState.progress else if (scanState.hasScanResult) 1f else 0f
     val animatedProgress by animateFloatAsState(
@@ -288,6 +289,23 @@ private fun SmartScanScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricPill(stringResource(R.string.threats), if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
             MetricPill(stringResource(R.string.review), if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
+        }
+        if (!scanState.running && scanState.message?.contains("definition", ignoreCase = true) == true) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.scan_blocked_definitions_title), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.scan_blocked_definitions_message), style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onUpdateNow, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Refresh, contentDescription = null)
+                        Text("  " + stringResource(R.string.update_now))
+                    }
+                }
+            }
         }
         if (scanState.running) {
             OutlinedButton(onClick = onCancelScan, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -714,7 +732,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.history_search_hint)) },
                 leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
-                trailingIcon = { Icon(Icons.Default.Refresh, contentDescription = if (selectedSort == "NEWEST") "Sort oldest first" else "Sort newest first", modifier = Modifier.clickable { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) },
+                trailingIcon = { Icon(Icons.Default.Refresh, contentDescription = if (selectedSort == "NEWEST") stringResource(R.string.history_sort_oldest) else stringResource(R.string.history_sort_newest), modifier = Modifier.clickable { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) },
                 shape = RoundedCornerShape(24.dp)
             )
         }
@@ -749,14 +767,14 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             ?.let { it.session.status.equals("COMPLETED", true) && it.session.detectionCount == 0 &&
                                 it.findings.none { finding -> finding.riskLevel.equals("NOT_SCANNED", true) } } == true
                         if (latestCompletedClean && reviewTotal == 0) {
-                            StatusTag("NO KNOWN THREATS")
+                            StatusTag(stringResource(R.string.history_no_known_threats).uppercase())
                         }
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HistoryMetric("Total Scans", history.size.toString(), Modifier.weight(1f))
-                        HistoryMetric("Checked", checkedTotal.toString(), Modifier.weight(1f))
-                        HistoryMetric("Detections", detectionTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric(stringResource(R.string.history_total_scans), totalHistoryCount.toString(), Modifier.weight(1f))
+                        HistoryMetric(stringResource(R.string.history_checked), checkedTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric(stringResource(R.string.history_detections), detectionTotal.toString(), Modifier.weight(1f))
                     }
                     Text(
                         stringResource(R.string.history_summary, history.size, checkedTotal),
