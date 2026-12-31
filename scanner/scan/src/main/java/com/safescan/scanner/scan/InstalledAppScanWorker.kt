@@ -36,7 +36,7 @@ class InstalledAppScanWorker @AssistedInject constructor(
         )
 
         return try {
-            var hadScanErrors = false
+            var scanErrors = 0
             scanCoordinator.quickScan(listOf(app)).collect { progress ->
                 when (progress) {
                     is ScanProgress.Started -> setProgress(
@@ -56,7 +56,7 @@ class InstalledAppScanWorker @AssistedInject constructor(
                         )
                     )
                     is ScanProgress.Finished -> {
-                        hadScanErrors = progress.errors > 0
+                        scanErrors = progress.errors
                         setProgress(
                             progressData(
                                 phase = if (hadScanErrors) "COMPLETED_WITH_ERRORS" else "COMPLETED",
@@ -69,13 +69,13 @@ class InstalledAppScanWorker @AssistedInject constructor(
                     }
                 }
             }
-            val finalPhase = if (hadScanErrors) "COMPLETED_WITH_ERRORS" else "COMPLETED"
+            val finalPhase = if (scanErrors > 0) "COMPLETED_WITH_ERRORS" else "COMPLETED"
             val output = terminalData(
                 packageName = packageName,
                 status = finalPhase,
-                errors = if (hadScanErrors) 1 else 0
+                errors = scanErrors
             )
-            if (hadScanErrors) Result.failure(output) else Result.success(output)
+            if (scanErrors > 0) Result.failure(output) else Result.success(output)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
