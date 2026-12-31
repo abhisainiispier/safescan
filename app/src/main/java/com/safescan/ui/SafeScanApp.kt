@@ -305,6 +305,7 @@ private fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
+    var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     val dashboardProgress by animateFloatAsState(
         targetValue = scanState.progress,
         animationSpec = tween(durationMillis = 420),
@@ -396,7 +397,60 @@ private fun HomeScreen(
                     } else if (permissionAudits.isNotEmpty()) {
                         val highRisk = permissionAudits.sumOf { it.highRiskCount }
                         val mediumRisk = permissionAudits.sumOf { it.mediumRiskCount }
-                        Text("\${permissionAudits.size} apps reviewed  •  $highRisk high risk  •  $mediumRisk medium risk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val appsWithFindings = permissionAudits.filter { it.findings.isNotEmpty() }
+                        Text("${permissionAudits.size} apps reviewed  •  $highRisk high risk  •  $mediumRisk medium risk", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { showPermissionDetails = !showPermissionDetails }, modifier = Modifier.align(Alignment.Start)) {
+                            Text(if (showPermissionDetails) "Hide permission details" else "Review flagged apps (${appsWithFindings.size})")
+                        }
+                        if (showPermissionDetails) {
+                            if (appsWithFindings.isEmpty()) {
+                                Text("No sensitive permissions were identified in the reviewed apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                appsWithFindings.take(12).forEach { audit ->
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f))
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(audit.appName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                            Text("${audit.highRiskCount} high · ${audit.mediumRiskCount} medium", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        audit.findings.take(8).forEach { finding ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.Top,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    if (finding.risk.name == "HIGH") Icons.Default.WarningAmber else Icons.Default.ManageSearch,
+                                                    contentDescription = null,
+                                                    tint = if (finding.risk.name == "HIGH") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    Text(finding.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                                    Text(
+                                                        "${if (finding.granted) "Granted" else "Not granted"} · ${finding.risk.name.lowercase()} risk",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Text(finding.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        }
+                                        if (audit.findings.size > 8) {
+                                            Text("${audit.findings.size - 8} more flagged permissions", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                if (appsWithFindings.size > 12) {
+                                    Text("Showing 12 of ${appsWithFindings.size} flagged apps.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
                     } else {
                         Text("Review sensitive permissions requested by visible apps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
