@@ -10,4 +10,8 @@
     <string name="open">Open</string>
     <string name="unavailable">Unavailable</string>
     <string name="audit_progress">%1$d/%2$d apps reviewed</string>
+    <string name="update_check_queued">Update check queued. Waiting for network if needed.</string>
+    <string name="update_queued">Update queued</string>
+    <string name="updating">Updating…</string>
+    <string name="update_now">Update now</string>
 </resources>
