@@ -13,6 +13,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 @HiltWorker
 class SignatureUpdateWorker @AssistedInject constructor(
@@ -31,11 +33,13 @@ class SignatureUpdateWorker @AssistedInject constructor(
 
         try {
             val feed = downloadHttps(SignatureUpdateConfig.FEED_URL, SignatureUpdateConfig.MAX_FEED_BYTES)
+            currentCoroutineContext().ensureActive()
             val detachedSignature = downloadHttps(
                 SignatureUpdateConfig.SIGNATURE_URL,
                 SignatureUpdateConfig.MAX_SIGNATURE_BYTES
             ).toString(Charsets.US_ASCII).trim()
 
+            currentCoroutineContext().ensureActive()
             if (!verifier.verify(feed, detachedSignature, SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64)) {
                 return@withContext failedResult("Downloaded definitions failed signature verification.")
             }
@@ -72,6 +76,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
                 return@withContext failedResult("The signed definition feed contains no valid signatures.")
             }
 
+            currentCoroutineContext().ensureActive()
             signatureDao.replaceSource(SignatureUpdateConfig.SOURCE_ID, parsed)
             state.recordSuccess(metadata.version, metadata.generatedAtEpochMillis, now)
             Result.success(workDataOf(OUTPUT_STATUS to STATUS_UPDATED, OUTPUT_VERSION to metadata.version))
@@ -86,7 +91,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
         }
     }
 
-    private fun downloadHttps(rawUrl: String, maxBytes: Int): ByteArray {
+    private suspend fun downloadHttps(rawUrl: String, maxBytes: Int): ByteArray {
         val url = URL(rawUrl)
         require(url.protocol.equals("https", ignoreCase = true)) { "Signature feeds must use HTTPS." }
         val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -105,14 +110,15 @@ class SignatureUpdateWorker @AssistedInject constructor(
                 throw IllegalArgumentException("Feed request rejected with HTTP $responseCode.")
             }
             val declaredLength = connection.contentLengthLong
-            require(declaredLength <= maxBytes) { "Feed exceeds size limit." }
+            SignatureDownloadPolicy.validateDeclaredLength(declaredLength, maxBytes.toLong())
             val output = ByteArrayOutputStream()
             connection.inputStream.use { input ->
                 val buffer = ByteArray(16 * 1024)
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val read = input.read(buffer)
                     if (read < 0) break
-                    require(output.size() + read <= maxBytes) { "Feed exceeds size limit." }
+                    SignatureDownloadPolicy.validateChunk(output.size().toLong(), read.toLong(), maxBytes.toLong())
                     output.write(buffer, 0, read)
                 }
             }
