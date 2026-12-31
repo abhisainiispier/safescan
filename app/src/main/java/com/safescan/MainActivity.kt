@@ -189,11 +189,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun enqueueUserScan(kind: String, documents: List<com.safescan.scanner.scan.SelectedDocument> = emptyList()) {
+    private fun enqueueUserScan(
+        kind: String,
+        documents: List<com.safescan.scanner.scan.SelectedDocument> = emptyList(),
+        warnings: List<String> = emptyList()
+    ) {
         val input = Data.Builder()
             .putString(UserInitiatedScanWorker.KEY_KIND, kind)
             .putStringArray(UserInitiatedScanWorker.KEY_URIS, documents.map { it.uri.toString() }.toTypedArray())
             .putStringArray(UserInitiatedScanWorker.KEY_NAMES, documents.map { it.displayName }.toTypedArray())
+            .putStringArray(UserInitiatedScanWorker.KEY_PRE_SCAN_WARNINGS, warnings.toTypedArray())
             .build()
         val request = OneTimeWorkRequestBuilder<UserInitiatedScanWorker>()
             .setInputData(input)
@@ -282,16 +287,18 @@ class MainActivity : ComponentActivity() {
                     // The provider did not grant a persistable permission.
                     folderPreferences.edit().remove("last_folder_uri").apply()
                 }
-                val documents = withContext(Dispatchers.IO) {
+                val traversal = withContext(Dispatchers.IO) {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
                 }
+                val documents = traversal.documents
+                val warnings = traversal.warnings()
                 if (documents.isEmpty()) {
-                    val message = getString(R.string.no_readable_files)
+                    val message = (listOf(getString(R.string.no_readable_files)) + warnings).joinToString(" ")
                     mutableScanState.value = DashboardScanState(title = getString(R.string.no_files_found), message = message)
                     showFileScanMessage(message)
                     return@launch
                 }
-                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents)
+                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents, warnings)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

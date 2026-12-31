@@ -16,13 +16,24 @@ import kotlinx.coroutines.withContext
  * Providers may expose virtual or unreadable documents; those are left for the
  * scan coordinator to report as NOT_SCANNED if the caller includes them.
  */
+data class SafDocumentTreeWalkResult(
+    val documents: List<SelectedDocument>,
+    val skippedFolders: Int,
+    val reachedDocumentLimit: Boolean
+) {
+    fun warnings(): List<String> = buildList {
+        if (skippedFolders > 0) add("$skippedFolders folder(s) could not be fully traversed because of access or depth limits.")
+        if (reachedDocumentLimit) add("The folder scan reached its maximum document limit; some files were not checked.")
+    }
+}
+
 class SafDocumentTreeWalker @Inject constructor() {
     suspend fun listFiles(
         resolver: ContentResolver,
         treeUri: Uri,
         maxDepth: Int = DEFAULT_MAX_DEPTH,
         maxDocuments: Int = DEFAULT_MAX_DOCUMENTS
-    ): List<SelectedDocument> {
+    ): SafDocumentTreeWalkResult {
         require(maxDepth >= 0) { "maxDepth must not be negative" }
         require(maxDocuments > 0) { "maxDocuments must be positive" }
         require(DocumentsContract.isTreeUri(treeUri)) { "A SAF tree URI is required" }
@@ -34,6 +45,8 @@ class SafDocumentTreeWalker @Inject constructor() {
         val visited = HashSet<String>()
         val visitedFiles = HashSet<String>()
         val results = ArrayList<SelectedDocument>()
+        var skippedFolders = 0
+        var reachedDocumentLimit = false
 
         while (queue.isNotEmpty() && results.size < maxDocuments) {
             coroutineContext.ensureActive()
@@ -44,7 +57,8 @@ class SafDocumentTreeWalker @Inject constructor() {
                 treeUri,
                 node.documentId
             )
-            withContext(Dispatchers.IO) {
+            try {
+                withContext(Dispatchers.IO) {
                 resolver.query(
                     childrenUri,
                     arrayOf(
@@ -56,8 +70,12 @@ class SafDocumentTreeWalker @Inject constructor() {
                     null,
                     null
                 )?.use { cursor ->
-                    while (cursor.moveToNext() && results.size < maxDocuments) {
+                    while (cursor.moveToNext()) {
                         coroutineContext.ensureActive()
+                        if (results.size >= maxDocuments) {
+                            reachedDocumentLimit = true
+                            break
+                        }
                         val id = cursor.getStringOrNull(
                             cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                         ) ?: continue
@@ -69,6 +87,7 @@ class SafDocumentTreeWalker @Inject constructor() {
                         )
                         if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                             if (node.depth < maxDepth) queue.add(Node(id, node.depth + 1))
+                            else skippedFolders++
                         } else {
                             val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
                             if (visitedFiles.add(documentUri.toString())) {
@@ -77,12 +96,18 @@ class SafDocumentTreeWalker @Inject constructor() {
                         }
                     }
                 }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                skippedFolders++
             }
         }
+        if (results.size >= maxDocuments && queue.isNotEmpty()) reachedDocumentLimit = true
         // Do not report a successful enumeration if cancellation arrived as the
         // final provider query was completing or the traversal reached its limit.
         coroutineContext.ensureActive()
-        return results
+        return SafDocumentTreeWalkResult(results, skippedFolders, reachedDocumentLimit)
     }
 
     private data class Node(val documentId: String, val depth: Int)

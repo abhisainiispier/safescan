@@ -49,7 +49,8 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                 if (apps.isEmpty()) return failure("No visible apps were available to scan.")
                 scanCoordinator.quickScan(apps)
             } else {
-                scanCoordinator.fileScan(applicationContext.contentResolver, documents)
+                val warnings = inputData.getStringArray(KEY_PRE_SCAN_WARNINGS)?.toList().orEmpty()
+                scanCoordinator.fileScan(applicationContext.contentResolver, documents, warnings)
             }
 
             var scanned = 0
@@ -143,6 +144,7 @@ class UserInitiatedScanWorker @AssistedInject constructor(
         const val KEY_KIND = "kind"
         const val KEY_URIS = "uris"
         const val KEY_NAMES = "names"
+        const val KEY_PRE_SCAN_WARNINGS = "pre_scan_warnings"
         const val KEY_SCAN_ID = "scan_id"
         const val KEY_COMPLETED = "completed"
         const val KEY_TOTAL = "total"
