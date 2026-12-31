@@ -827,6 +827,7 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val resultStatus = latestUpdate?.outputData?.getString("signature_update_status")
     val resultVersion = latestUpdate?.outputData?.getLong("signature_update_version", 0L) ?: 0L
     val resultMessage = latestUpdate?.outputData?.getString("signature_update_message")
+    val progressMessage = activeUpdate?.progress?.getString("signature_update_phase")
     val updateStatus = when {
         activeUpdate?.state == WorkInfo.State.ENQUEUED && activeUpdate.runAttemptCount > 0 ->
             "Network issue — retry scheduled (attempt ${activeUpdate.runAttemptCount})"
@@ -881,7 +882,13 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
-                            Text(status, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            Text(
+                if (activeUpdate?.state == WorkInfo.State.RUNNING && !progressMessage.isNullOrBlank()) {
+                    "$status — $progressMessage"
+                } else status,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium
+            )
                         }
                     }
                     Button(

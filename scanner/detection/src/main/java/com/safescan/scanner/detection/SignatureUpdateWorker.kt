@@ -32,18 +32,22 @@ class SignatureUpdateWorker @AssistedInject constructor(
         ) return@withContext failedResult("Signed definition feed is not configured.")
 
         try {
+            setProgress(workDataOf(PROGRESS_PHASE to "Downloading definition database"))
             val feed = downloadHttps(SignatureUpdateConfig.FEED_URL, SignatureUpdateConfig.MAX_FEED_BYTES)
             currentCoroutineContext().ensureActive()
+            setProgress(workDataOf(PROGRESS_PHASE to "Downloading release signature"))
             val detachedSignature = downloadHttps(
                 SignatureUpdateConfig.SIGNATURE_URL,
                 SignatureUpdateConfig.MAX_SIGNATURE_BYTES
             ).toString(Charsets.US_ASCII).trim()
 
+            setProgress(workDataOf(PROGRESS_PHASE to "Verifying digital signature"))
             currentCoroutineContext().ensureActive()
             if (!verifier.verify(feed, detachedSignature, SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64)) {
                 return@withContext failedResult("Downloaded definitions failed signature verification.")
             }
 
+            setProgress(workDataOf(PROGRESS_PHASE to "Validating release metadata"))
             val now = System.currentTimeMillis()
             val feedText = feed.toString(Charsets.UTF_8)
             val metadata = SignedFeedMetadata.parse(feedText)
@@ -71,14 +75,17 @@ class SignatureUpdateWorker @AssistedInject constructor(
                 SignatureReleaseDecision.ACCEPT -> Unit
             }
 
+            setProgress(workDataOf(PROGRESS_PHASE to "Validating signature records"))
             val parsed = parser.parse(feedText, SignatureUpdateConfig.SOURCE_ID, metadata.generatedAtEpochMillis)
             if (parsed.isEmpty()) {
                 return@withContext failedResult("The signed definition feed contains no valid signatures.")
             }
 
+            setProgress(workDataOf(PROGRESS_PHASE to "Installing verified definitions"))
             currentCoroutineContext().ensureActive()
             signatureDao.replaceSource(SignatureUpdateConfig.SOURCE_ID, parsed)
             state.recordSuccess(metadata.version, metadata.generatedAtEpochMillis, now)
+            setProgress(workDataOf(PROGRESS_PHASE to "Definitions installed"))
             Result.success(workDataOf(OUTPUT_STATUS to STATUS_UPDATED, OUTPUT_VERSION to metadata.version))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -134,6 +141,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
     )
 
     private companion object {
+        const val PROGRESS_PHASE = "signature_update_phase"
         const val OUTPUT_STATUS = "signature_update_status"
         const val OUTPUT_VERSION = "signature_update_version"
         const val OUTPUT_MESSAGE = "signature_update_message"
