@@ -41,12 +41,13 @@ class AppPackageChangeReceiver : BroadcastReceiver() {
             .addTag(InstalledAppScanWorker.TAG)
             .build()
 
-        // Coalesce bursts of PACKAGE_ADDED/PACKAGE_REPLACED broadcasts for the same
-        // package. APPEND_OR_REPLACE would queue another full APK hash pass behind an
-        // active scan; KEEP lets the in-flight request finish without duplicate work.
+        // Keep only the newest request for this package. REPLACE avoids building a
+        // backlog of duplicate hash passes and ensures an install/update received while
+        // a scan is running is not silently discarded. Cancelling the old worker lets
+        // ScanCoordinator persist its session as CANCELLED before the new request runs.
         WorkManager.getInstance(context).enqueueUniqueWork(
             "installed-app-scan:$packageName",
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.REPLACE,
             request
         )
     }
