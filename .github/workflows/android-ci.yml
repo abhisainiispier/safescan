@@ -42,6 +42,7 @@ jobs:
           feed=false
           release=false
           scan_instrumentation=false
+          database_instrumentation=false
           unit_tests=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -86,6 +87,9 @@ jobs:
                   scanner/scan/src/androidTest/*)
                     scan_instrumentation=true
                     ;;
+                  core/database/src/androidTest/*)
+                    database_instrumentation=true
+                    ;;
                 esac
                 case "$file" in
                   app/src/main/*|app/src/test/*|core/*/src/main/*|core/*/src/test/*|scanner/*/src/main/*|scanner/*/src/test/*|feature/*/src/main/*|feature/*/src/test/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
@@ -118,6 +122,7 @@ jobs:
             echo "feed=$feed"
             echo "release=$release"
             echo "scan_instrumentation=$scan_instrumentation"
+            echo "database_instrumentation=$database_instrumentation"
             echo "unit_tests=$unit_tests"
           } >> "$GITHUB_OUTPUT"
 
@@ -163,6 +168,10 @@ jobs:
       - name: Compile Android instrumentation tests
         if: steps.changes.outputs.scan_instrumentation == 'true'
         run: ./gradlew :scanner:scan:compileDebugAndroidTestKotlin --stacktrace
+
+      - name: Compile database instrumentation tests
+        if: steps.changes.outputs.database_instrumentation == 'true'
+        run: ./gradlew :core:database:compileDebugAndroidTestKotlin --stacktrace
 
       - name: Assemble debug APK
         if: steps.changes.outputs.build_apk == 'true'

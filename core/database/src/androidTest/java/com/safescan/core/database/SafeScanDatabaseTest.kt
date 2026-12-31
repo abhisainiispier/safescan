@@ -1,9 +1,9 @@
 package com.safescan.core.database
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import android.content.Context
 import com.safescan.core.database.entity.FileFingerprintEntity
 import com.safescan.core.database.entity.MalwareSignatureEntity
 import com.safescan.core.database.entity.ScanFindingEntity
@@ -82,6 +82,23 @@ class SafeScanDatabaseTest {
     }
 
     @Test
+    fun replacementPreservesOtherSignatureSources() = kotlinx.coroutines.runBlocking {
+        val dao = database.malwareSignatureDao()
+        val primary = signature("a".repeat(64), "primary", "Primary source threat")
+        val secondary = signature("b".repeat(64), "secondary", "Secondary source threat")
+        dao.replaceSource("primary", listOf(primary))
+        dao.replaceSource("secondary", listOf(secondary))
+
+        val updatedPrimary = signature("c".repeat(64), "primary", "Updated primary threat")
+        dao.replaceSource("primary", listOf(updatedPrimary))
+
+        assertNull(dao.findByHash(primary.sha256))
+        assertEquals(updatedPrimary, dao.findByHash(updatedPrimary.sha256))
+        assertEquals(secondary, dao.findByHash(secondary.sha256))
+        assertEquals(1, dao.countForSource("secondary"))
+    }
+
+    @Test
     fun failedReplacementRollsBackAndPreservesPreviousSnapshot() = kotlinx.coroutines.runBlocking {
         val dao = database.malwareSignatureDao()
         val source = "test-source"
@@ -115,6 +132,7 @@ class SafeScanDatabaseTest {
         updatedAtEpochMillis = 1_700_000_000_000L,
         confidence = "known"
     )
+
     @Test
     fun fileFingerprintCanBeSavedReadAndCleared() = kotlinx.coroutines.runBlocking {
         val dao = database.fileFingerprintDao()
