@@ -146,8 +146,8 @@ fun SafeScanApp(
                             Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(23.dp))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Text("SafeScan", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                            Text("DEVICE SECURITY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(R.string.device_security_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -282,7 +282,7 @@ private fun SmartScanScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (scanState.latestItem != null && scanState.running) {
-            Text("Currently checking: ${scanState.latestItem}", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.currently_checking, scanState.latestItem ?: ""), style = MaterialTheme.typography.bodySmall)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricPill("Threats", if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
@@ -362,7 +362,7 @@ private fun HomeScreen(
                     if (scanState.running) {
                         LinearProgressIndicator(progress = { dashboardProgress }, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${scanState.completed}/${scanState.total} checked", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.progress_checked, scanState.completed, scanState.total), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = onCancelScan) { Text("Cancel") }
                         }
                     } else {
@@ -409,10 +409,10 @@ private fun HomeScreen(
                                 progress = { (completed.toFloat() / total).coerceIn(0f, 1f) },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Text("$completed of $total checked", style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.completed_of_total, completed, total), style = MaterialTheme.typography.labelSmall)
                         }
                         if (!currentItem.isNullOrBlank()) {
-                            Text("Currently checking: $currentItem", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.currently_checking, currentItem ?: ""), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -891,8 +891,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text("${formatTimestamp(entry.session.startedAtEpochMillis)}  ·  Duration: ${formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${entry.session.scannedItemCount} items checked · ${entry.session.detectionCount} threats found", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.history_time_and_duration, formatTimestamp(entry.session.startedAtEpochMillis), formatScanDuration(entry.session.startedAtEpochMillis, entry.session.completedAtEpochMillis)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.scan_items_and_threats, entry.session.scannedItemCount, entry.session.detectionCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             StatusTag(entry.session.status)
                             Text(
                                 scanStatusDescription(entry.session.status, entry.session.detectionCount, entry.session.scannedItemCount),
@@ -967,7 +967,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                             Text(if (finding.packageName != null) "Review uninstall" else "Review file deletion")
                                         }
                                     } else if (finding.actionTaken != null) {
-                                        Text("Action: ${finding.actionTaken}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.action_taken, finding.actionTaken ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
