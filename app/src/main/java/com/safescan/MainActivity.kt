@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestFileScan() {
         if (mutableScanState.value.running) {
-            showFileScanMessage("A scan is already running. Cancel it before starting another scan.")
+            showFileScanMessage(getString(R.string.scan_already_running))
             return
         }
         val saved = folderPreferences.getStringSet("last_file_uris", emptySet()).orEmpty()
