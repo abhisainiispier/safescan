@@ -343,7 +343,7 @@ private fun HomeScreen(
                                 scanState.running -> scanState.title
                                 !scanState.hasScanResult -> scanState.title
                                 scanState.detections > 0 -> stringResource(R.string.threats_detected)
-                                scanState.errors > 0 -> "Scan needs review"
+                                scanState.errors > 0 -> stringResource(R.string.scan_needs_review)
                                 else -> stringResource(R.string.no_known_signature_matches)
                             }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
@@ -722,12 +722,12 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    "ALL" to "All",
+                    "ALL" to stringResource(R.string.all_filter),
                     "DETECTIONS" to stringResource(R.string.threats),
-                    "NO_KNOWN_MATCH" to "No known match",
-                    "NOT_SCANNED" to "Not scanned",
-                    "NEEDS_REVIEW" to "Needs review",
-                    "CANCELLED" to "Cancelled"
+                    "NO_KNOWN_MATCH" to stringResource(R.string.no_known_match_filter),
+                    "NOT_SCANNED" to stringResource(R.string.not_scanned_filter),
+                    "NEEDS_REVIEW" to stringResource(R.string.needs_review),
+                    "CANCELLED" to stringResource(R.string.cancelled_filter)
                 ).forEach { (value, label) ->
                     FilterChip(selected = selectedFilter == value, onClick = { selectedFilter = value }, label = { Text(label) })
                 }
@@ -741,8 +741,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
             ) {
                 Text(stringResource(R.string.sort), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 listOf(
-                    "NEWEST" to "Newest",
-                    "OLDEST" to "Oldest",
+                    "NEWEST" to stringResource(R.string.newest_filter),
+                    "OLDEST" to stringResource(R.string.oldest_filter),
                     "THREATS" to stringResource(R.string.most_threats),
                     "REVIEW" to stringResource(R.string.needs_review)
                 ).forEach { (value, label) ->
@@ -768,33 +768,33 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         }
                         StatusTag(
                             when {
-                                history.isEmpty() -> "NO SCANS"
-                                detectionTotal > 0 -> "KNOWN THREATS"
+                                history.isEmpty() -> stringResource(R.string.no_scans_status).uppercase()
+                                detectionTotal > 0 -> stringResource(R.string.known_threats_status).uppercase()
                                 reviewTotal > 0 -> stringResource(R.string.review_needed).uppercase()
-                                else -> "NO KNOWN MATCHES"
+                                else -> stringResource(R.string.no_known_matches_status).uppercase()
                             }
                         )
                     }
                     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         HistoryMetric(stringResource(R.string.threats), detectionTotal.toString(), Modifier.weight(1f))
-                        HistoryMetric("No known match", noKnownMatchTotal.toString(), Modifier.weight(1f))
-                        HistoryMetric("Not scanned", notScannedTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric(stringResource(R.string.no_known_match_metric), noKnownMatchTotal.toString(), Modifier.weight(1f))
+                        HistoryMetric(stringResource(R.string.not_scanned_metric), notScannedTotal.toString(), Modifier.weight(1f))
                     }
                     Text(
-                        "Across ${history.size} recent scans · ${checkedTotal} items checked. No known match does not guarantee an item is safe.",
+                        stringResource(R.string.history_summary, history.size, checkedTotal),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (reviewTotal > 0) {
                         Text(
-                            "$reviewTotal scan(s) need review because they were incomplete or had items that could not be checked.",
+                            stringResource(R.string.scans_need_review, reviewTotal),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.tertiary
                         )
                     } else if (history.isNotEmpty() && detectionTotal == 0) {
                         Text(
-                            "No known signature matches were recorded. This is not a guarantee that the device or its files are malware-free.",
+                            stringResource(R.string.no_known_matches_recorded),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
