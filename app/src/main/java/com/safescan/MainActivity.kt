@@ -57,12 +57,12 @@ class MainActivity : ComponentActivity() {
     private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) showFileScanMessage("Folder selection cancelled. Your current screen has been kept.")
+        if (uri == null) showFileScanMessage(getString(R.string.folder_selection_cancelled))
         else startFolderScan(uri)
     }
 
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) showFileScanMessage("No files selected. Choose a file to retry.")
+        if (uris.isEmpty()) showFileScanMessage(getString(R.string.no_files_selected_retry))
         else startSelectedFileScan(uris)
     }
 
@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestFolderScan() {
         if (mutableScanState.value.running) {
-            showFileScanMessage("A scan is already running. Cancel it before starting another scan.")
+            showFileScanMessage(getString(R.string.scan_already_running))
             return
         }
         val saved = folderPreferences.getString("last_folder_uri", null)?.let(Uri::parse)
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
             if (hasGrant) startFolderScan(saved)
             else {
                 folderPreferences.edit().remove("last_folder_uri").apply()
-                showFileScanMessage("Folder access expired. Please grant access again.")
+                showFileScanMessage(getString(R.string.folder_access_expired))
                 folderPicker.launch(null)
             }
         }
@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 folderPreferences.edit().remove("last_file_uris").apply()
                 showFileScanMessage(
-                    "One or more saved files are no longer accessible. Select the files again so every chosen file can be scanned."
+                    getString(R.string.saved_files_inaccessible)
                 )
                 filePicker.launch(arrayOf("*/*"))
             }
@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
                 if (apps.isEmpty()) {
                     mutableScanState.value = DashboardScanState(
                         title = getString(R.string.no_visible_apps_found),
-                        message = "Android did not return any launchable apps to scan. You can still scan selected files or folders."
+                        message = getString(R.string.no_launchable_apps)
                     )
                     return@launch
                 }
@@ -202,7 +202,7 @@ class MainActivity : ComponentActivity() {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
                 }
                 if (documents.isEmpty()) {
-                    val message = "No readable files were found. Choose another folder or select files individually."
+                    val message = getString(R.string.no_readable_files)
                     mutableScanState.value = DashboardScanState(title = getString(R.string.no_files_found), message = message)
                     showFileScanMessage(message)
                     return@launch
@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
                 onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
-                val message = "Folder scan failed: " + (error.message ?: "unexpected error") + ". Check access and retry."
+                val message = getString(R.string.folder_scan_failed, error.message ?: getString(R.string.unexpected_scan_error))
                 mutableScanState.value = DashboardScanState(title = getString(R.string.file_scan_could_not_start), message = message)
                 showFileScanMessage(message)
             } finally {
@@ -245,7 +245,7 @@ class MainActivity : ComponentActivity() {
                                 }
                         }.getOrNull()?.takeIf { it.isNotBlank() }
                             ?: uri.lastPathSegment?.takeIf { it.isNotBlank() }
-                            ?: "Selected file"
+                            ?: getString(R.string.selected_file)
                         com.safescan.scanner.scan.SelectedDocument(uri, name)
                     }
                 }
@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
                     folderPreferences.edit().remove("last_file_uris").apply()
                 }
                 if (documents.isEmpty()) {
-                    val message = "No files were selected. Choose at least one file to retry."
+                    val message = getString(R.string.choose_at_least_one_file)
                     mutableScanState.value = DashboardScanState(title = getString(R.string.no_files_selected), message = message)
                     showFileScanMessage(message)
                     return@launch
@@ -268,8 +268,8 @@ class MainActivity : ComponentActivity() {
                 onScanCancelled()
                 throw cancelled
             } catch (error: Exception) {
-                val message = "File scan failed: " + (error.message ?: "unexpected error") + ". Choose the file again to retry."
-                mutableScanState.value = DashboardScanState(title = "File scan could not start", message = message)
+                val message = getString(R.string.file_scan_failed, error.message ?: getString(R.string.unexpected_scan_error))
+                mutableScanState.value = DashboardScanState(title = getString(R.string.file_scan_could_not_start), message = message)
                 showFileScanMessage(message)
             } finally {
                 activeScanJob = null
@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
         mutableScanState.value = mutableScanState.value.copy(
             running = false,
             title = getString(R.string.scan_cancelled),
-            message = "The scan was stopped. Any results already saved remain in scan history; cancellation during preparation may occur before a history record is created."
+            message = getString(R.string.scan_stopped_history_saved)
         )
     }
 
@@ -289,7 +289,7 @@ class MainActivity : ComponentActivity() {
         val job = activeScanJob ?: return
         mutableScanState.value = mutableScanState.value.copy(
             title = getString(R.string.stopping_scan),
-            message = "Finishing the cancellation and saving scan history."
+            message = getString(R.string.saving_scan_history)
         )
         job.cancel()
     }
@@ -314,7 +314,7 @@ class MainActivity : ComponentActivity() {
                 detections = progress.detections,
                 errors = progress.errors,
                 hasScanResult = true,
-                message = "Checked ${progress.scanned} items. ${progress.detections} confirmed matches; ${progress.errors} item(s) could not be fully scanned."
+                message = getString(R.string.scan_result_counts, progress.scanned, progress.detections, progress.errors)
             )
         }
     }
@@ -333,13 +333,13 @@ class MainActivity : ComponentActivity() {
                     }
                     historyRepository.updateFindingAction(finding.findingId, if (deleted) "FILE_DELETED" else "DELETE_NOT_COMPLETED")
                     mutableScanState.value = mutableScanState.value.copy(
-                        message = if (deleted) "The document provider accepted the file deletion." else "The document provider did not delete the file."
+                        message = if (deleted) getString(R.string.file_deletion_accepted) else getString(R.string.file_deletion_not_completed)
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                mutableScanState.value = mutableScanState.value.copy(message = "Action could not be completed: " + (error.message ?: "unknown error"))
+                mutableScanState.value = mutableScanState.value.copy(message = getString(R.string.action_not_completed, error.message ?: getString(R.string.unexpected_scan_error)))
             }
         }
     }
@@ -356,7 +356,7 @@ class MainActivity : ComponentActivity() {
     private fun startPermissionAudit() {
         if (mutableScanState.value.running) {
             mutableScanState.value = mutableScanState.value.copy(
-                message = "Wait for the current scan to finish before starting a permission audit."
+                message = context.getString(R.string.wait_for_scan_before_audit)
             )
             return
         }
@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
                 auditRunning = true,
                 auditCompleted = 0,
                 auditTotal = 0,
-                message = "Preparing permission audit."
+                message = context.getString(R.string.preparing_permission_audit)
             )
             val completedAudits = mutableListOf<AppPermissionAudit>()
             try {
@@ -395,19 +395,19 @@ class MainActivity : ComponentActivity() {
                 mutableAudits.value = completedAudits.toList()
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
-                    message = "Permission audit completed. Reviewed ${mutableScanState.value.auditCompleted} of ${mutableScanState.value.auditTotal} visible apps."
+                    message = context.getString(R.string.permission_audit_completed, mutableScanState.value.auditCompleted, mutableScanState.value.auditTotal)
                 )
             } catch (cancelled: CancellationException) {
                 mutableAudits.value = completedAudits.toList()
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
-                    message = "Permission audit cancelled. Partial results are shown for ${completedAudits.size} apps reviewed."
+                    message = context.getString(R.string.permission_audit_cancelled, completedAudits.size)
                 )
                 throw cancelled
             } catch (error: Exception) {
                 mutableScanState.value = mutableScanState.value.copy(
                     auditRunning = false,
-                    message = "Permission audit failed: ${error.message ?: "unknown error"}"
+                    message = context.getString(R.string.permission_audit_failed, error.message ?: context.getString(R.string.unexpected_scan_error))
                 )
             } finally {
                 if (permissionAuditJob === runningJob) {
