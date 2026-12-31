@@ -21,7 +21,9 @@ internal object FileFingerprintCachePolicy {
         sizeBytes: Long?,
         lastModifiedEpochMillis: Long?
     ): FileFingerprintEntity? = try {
-        dao.find(documentUri)?.takeIf { canReuse(it, sizeBytes, lastModifiedEpochMillis) }
+        dao.find(documentUri)?.takeIf {
+            it.documentUri == documentUri && canReuse(it, sizeBytes, lastModifiedEpochMillis)
+        }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {

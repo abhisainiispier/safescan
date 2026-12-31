@@ -47,6 +47,21 @@ class FileFingerprintCachePolicyTest {
     }
 
     @Test
+    fun doesNotReuseFingerprintReturnedForDifferentDocumentUri() = runBlocking {
+        val otherDocument = fingerprint.copy(documentUri = "content://provider/document/other")
+        val dao = FailingFingerprintDao().apply { saved = otherDocument }
+
+        assertNull(
+            FileFingerprintCachePolicy.findReusable(
+                dao,
+                fingerprint.documentUri,
+                fingerprint.sizeBytes,
+                fingerprint.lastModifiedEpochMillis
+            )
+        )
+    }
+
+    @Test
     fun cacheLookupFailureReturnsNullSoCallerCanHashNormally() = runBlocking {
         val dao = FailingFingerprintDao(failReads = true)
         assertNull(FileFingerprintCachePolicy.findReusable(dao, fingerprint.documentUri, 4096, 1700000000000))
