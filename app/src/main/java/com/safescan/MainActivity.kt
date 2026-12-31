@@ -17,6 +17,7 @@ import com.safescan.scanner.permissions.AppPermissionAudit
 import com.safescan.scanner.permissions.PermissionAuditEngine
 import com.safescan.scanner.scan.InstalledAppSource
 import com.safescan.scanner.scan.SafDocumentTreeWalker
+import com.safescan.scanner.scan.SavedDocumentSelectionPolicy
 import com.safescan.scanner.scan.ScanCoordinator
 import com.safescan.scanner.scan.ThreatActionHandler
 import com.safescan.core.database.entity.ScanFindingEntity
@@ -141,7 +142,7 @@ class MainActivity : ComponentActivity() {
             }
             // Reuse the saved selection only when every previously selected URI is
             // still readable. Scanning a partial subset would silently skip revoked files.
-            if (reusable.size == uris.size) {
+            if (SavedDocumentSelectionPolicy.canReuse(saved, reusable.map { it.toString() }.toSet())) {
                 startSelectedFileScan(reusable)
             } else {
                 folderPreferences.edit().remove("last_file_uris").apply()
