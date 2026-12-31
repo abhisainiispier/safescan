@@ -217,7 +217,7 @@ private fun SmartScanScreen(
     ) {
         Text(stringResource(R.string.quick_scan), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            if (scanState.running && scanState.title.contains("Quick", ignoreCase = true)) "Checking installed apps for known threats" else if (scanState.running) scanState.title else stringResource(R.string.scan_installed_apps),
+            if (scanState.running && scanState.title.contains("Quick", ignoreCase = true)) stringResource(R.string.checking_installed_apps_for_threats) else if (scanState.running) scanState.title else stringResource(R.string.scan_installed_apps),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Surface(
@@ -278,7 +278,7 @@ private fun SmartScanScreen(
             fontWeight = FontWeight.Bold
         )
         Text(
-            if (scanState.running) "${scanState.completed} of ${scanState.total} items checked" else scanState.message ?: "Start a Quick Scan to check installed apps visible to Android.",
+            if (scanState.running) stringResource(R.string.items_checked_progress, scanState.completed, scanState.total) else scanState.message ?: stringResource(R.string.run_quick_scan_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (scanState.latestItem != null && scanState.running) {
@@ -295,7 +295,7 @@ private fun SmartScanScreen(
         } else {
             Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) {
                 Icon(Icons.Default.Security, contentDescription = null)
-                Text("  " + stringResource(R.string.run_quick_scan), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.run_quick_scan), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -396,7 +396,7 @@ private fun HomeScreen(
                             Icon(Icons.Default.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.automatic_app_protection), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            StatusTag(if (current.state == WorkInfo.State.RUNNING) "SCANNING" else "QUEUED")
+                            StatusTag(stringResource(if (current.state == WorkInfo.State.RUNNING) R.string.scanning_status else R.string.queued_status))
                         }
                         Text(
                             if (activeAutomaticScans.size == 1) stringResource(R.string.checking_one_new_app)
@@ -463,9 +463,9 @@ private fun HomeScreen(
                             )
                             StatusTag(
                                 when {
-                                    completed -> "COMPLETED"
-                                    skipped -> "SKIPPED"
-                                    else -> "REVIEW"
+                                    completed -> stringResource(R.string.completed_status)
+                                    skipped -> stringResource(R.string.skipped_status)
+                                    else -> stringResource(R.string.review_status)
                                 }
                             )
                         }
@@ -500,7 +500,7 @@ private fun HomeScreen(
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(" " + stringResource(R.string.permission_audit), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.permission_audit), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         TextButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning) { Text(stringResource(if (scanState.auditRunning) R.string.running else R.string.run_audit)) }
                     }
                     if (scanState.auditRunning) {
