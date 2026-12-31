@@ -83,6 +83,7 @@ import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.repository.ScanHistoryEntry
 import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.scanner.permissions.AppPermissionAudit
+import com.safescan.scanner.scan.InstalledAppScanWorker
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -109,6 +110,7 @@ data class DashboardScanState(
 fun SafeScanApp(
     historyRepository: ScanHistoryRepository,
     scanState: DashboardScanState,
+    automaticScanWork: List<WorkInfo>,
     permissionAudits: List<AppPermissionAudit>,
     onQuickScan: () -> Unit,
     onCancelScan: () -> Unit,
@@ -125,6 +127,10 @@ fun SafeScanApp(
     var historyLimit by rememberSaveable { mutableStateOf(100) }
     val history by historyRepository.observeHistory(historyLimit).collectAsStateWithLifecycle(initialValue = emptyList())
     val totalHistoryCount by historyRepository.observeHistoryCount().collectAsStateWithLifecycle(initialValue = 0)
+    val context = LocalContext.current
+    val automaticScanWork by remember(context) {
+        WorkManager.getInstance(context).getWorkInfosByTagFlow(InstalledAppScanWorker.TAG)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -165,7 +171,7 @@ fun SafeScanApp(
         }
     ) { innerPadding ->
         when (activeTab) {
-            AppTab.HOME -> HomeScreen(innerPadding, scanState, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
+            AppTab.HOME -> HomeScreen(innerPadding, scanState, automaticScanWork, permissionAudits, onQuickScan, onCancelScan, onFolderScan, onIndividualFileScan, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
             AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan)
             AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
@@ -363,6 +369,46 @@ private fun HomeScreen(
                         Button(onClick = onQuickScan, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp)) {
                             Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(19.dp))
                             Text("  RUN SMART SCAN", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        if (automaticScanWork.any { !it.state.isFinished }) {
+            item {
+                val activeAutomaticScans = automaticScanWork.filter { !it.state.isFinished }
+                val current = activeAutomaticScans.first()
+                val completed = current.progress.getInt(InstalledAppScanWorker.KEY_PROGRESS_COMPLETED, 0)
+                val total = current.progress.getInt(InstalledAppScanWorker.KEY_PROGRESS_TOTAL, 0)
+                val currentItem = current.progress.getString(InstalledAppScanWorker.KEY_PROGRESS_CURRENT_ITEM)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Automatic app protection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            StatusTag(if (current.state == WorkInfo.State.RUNNING) "SCANNING" else "QUEUED")
+                        }
+                        Text(
+                            if (activeAutomaticScans.size == 1) "Checking an app installed or updated on your device"
+                            else "Checking ${activeAutomaticScans.size} apps installed or updated on your device",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (current.state == WorkInfo.State.RUNNING && total > 0) {
+                            LinearProgressIndicator(
+                                progress = { (completed.toFloat() / total).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("$completed of $total checked", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (!currentItem.isNullOrBlank()) {
+                            Text("Currently checking: $currentItem", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
