@@ -545,9 +545,12 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         matchesFilter && (query.isBlank() || searchText.contains(query.trim().lowercase()))
     }
     val checkedTotal = history.sumOf { it.session.scannedItemCount }
-    val detectionTotal = history.sumOf { it.findings.count { finding -> finding.riskLevel.equals("MALICIOUS", ignoreCase = true) } }
-    val noKnownMatchTotal = history.sumOf { it.findings.count { finding -> finding.riskLevel.equals("NO_KNOWN_MATCH", ignoreCase = true) } }
-    val notScannedTotal = history.sumOf { it.findings.count { finding -> finding.riskLevel.equals("NOT_SCANNED", ignoreCase = true) } }
+    val verdictSummary = ScanHistoryVerdictSummary.from(
+        history.flatMap { entry -> entry.findings.map { finding -> finding.riskLevel } }
+    )
+    val detectionTotal = verdictSummary.confirmedThreats
+    val noKnownMatchTotal = verdictSummary.noKnownMatch
+    val notScannedTotal = verdictSummary.notScanned
     val reviewTotal = history.count { entry ->
         !entry.session.errorMessage.isNullOrBlank() ||
             entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
