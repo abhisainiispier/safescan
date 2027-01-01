@@ -63,6 +63,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
             val installedCount = signatureDao.countForSource(SignatureUpdateConfig.SOURCE_ID)
             val invalidInstalledCount = signatureDao.countInvalidForSource(SignatureUpdateConfig.SOURCE_ID)
             val installedSourceValid = installedCount > 0 && invalidInstalledCount == 0
+            val repairingSameVersion = metadata.version == state.lastVersion && !installedSourceValid
             when (
                 SignatureReleasePolicy.evaluate(
                     candidateVersion = metadata.version,
@@ -91,7 +92,12 @@ class SignatureUpdateWorker @AssistedInject constructor(
             check(installedAfterReplacementCount == parsed.size) {
                 "Installed definition count did not match the verified feed; version was not advanced."
             }
-            state.recordSuccess(metadata.version, metadata.generatedAtEpochMillis, now)
+            state.recordSuccess(
+                metadata.version,
+                metadata.generatedAtEpochMillis,
+                now,
+                allowSameVersionRepair = repairingSameVersion
+            )
             setProgress(workDataOf(PROGRESS_PHASE to "Definitions installed"))
             Result.success(workDataOf(OUTPUT_STATUS to STATUS_UPDATED, OUTPUT_VERSION to metadata.version))
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
