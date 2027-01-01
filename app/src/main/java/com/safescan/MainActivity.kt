@@ -127,61 +127,29 @@ class MainActivity : ComponentActivity() {
         mutableScanState.value = mutableScanState.value.copy(message = message)
     }
 
+    /**
+     * Always ask the user to choose a folder for a new scan. Persisted URI
+     * permissions are retained for an in-flight WorkManager request, not used
+     * as implicit consent to rescan the previous folder.
+     */
     private fun requestFolderScan() {
         if (mutableScanState.value.running) {
             showFileScanMessage(getString(R.string.scan_already_running))
             return
         }
-        val saved = folderPreferences.getString("last_folder_uri", null)?.let(Uri::parse)
-        if (saved == null) {
-            folderPicker.launch(null)
-            return
-        }
-        lifecycleScope.launch {
-            val hasGrant = contentResolver.persistedUriPermissions.any {
-                it.uri == saved && it.isReadPermission
-            }
-            if (hasGrant) startFolderScan(saved)
-            else {
-                folderPreferences.edit().remove("last_folder_uri").apply()
-                showFileScanMessage(getString(R.string.folder_access_expired))
-                folderPicker.launch(null)
-            }
-        }
+        folderPicker.launch(null)
     }
 
+    /**
+     * Always open the system picker for a new file scan. Never replay the last
+     * selected URI set: users must explicitly choose the files for each scan.
+     */
     private fun requestFileScan() {
         if (mutableScanState.value.running) {
             showFileScanMessage(getString(R.string.scan_already_running))
             return
         }
-        val saved = folderPreferences.getStringSet("last_file_uris", emptySet()).orEmpty()
-        val uris = saved.map { Uri.parse(it) }
-        if (uris.isEmpty()) {
-            filePicker.launch(arrayOf("*/*"))
-            return
-        }
-        lifecycleScope.launch {
-            val persisted = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri.toString() }.toSet()
-            val reusable = withContext(Dispatchers.IO) {
-                uris.filter { uri ->
-                    uri.toString() in persisted && runCatching {
-                        contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                    }.getOrDefault(false)
-                }
-            }
-            // Reuse the saved selection only when every previously selected URI is
-            // still readable. Scanning a partial subset would silently skip revoked files.
-            if (SavedDocumentSelectionPolicy.canReuse(saved, reusable.map { it.toString() }.toSet())) {
-                startSelectedFileScan(reusable)
-            } else {
-                folderPreferences.edit().remove("last_file_uris").apply()
-                showFileScanMessage(
-                    getString(R.string.saved_files_inaccessible)
-                )
-                filePicker.launch(arrayOf("*/*"))
-            }
-        }
+        filePicker.launch(arrayOf("*/*"))
     }
 
     private fun startQuickScan() {
