@@ -60,6 +60,10 @@ class ClassifiedSignatureUpdateWorker @AssistedInject constructor(
             require(now - maliciousMetadata.generatedAtEpochMillis <= ClassifiedSignatureFeedConfig.MAX_AGE_MILLIS) {
                 "Classified research definitions are too old."
             }
+            val installedGeneratedAt = dao.latestGeneratedAt() ?: 0L
+            require(maliciousMetadata.generatedAtEpochMillis >= installedGeneratedAt) {
+                "Classified research release generation time moved backwards."
+            }
 
             setProgress(workDataOf(KEY_PHASE to "Validating malicious and benign records"))
             val maliciousRecords = parser.parse(
