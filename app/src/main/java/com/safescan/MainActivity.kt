@@ -308,7 +308,15 @@ class MainActivity : ComponentActivity() {
                     showFileScanMessage(message)
                     return@launch
                 }
-                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents, warnings)
+                pendingDocuments = documents
+                pendingWarnings = warnings
+                mutableScanState.value = DashboardScanState(title = getString(R.string.selection_ready))
+                mutableSelectionPreview.value = ScanSelectionPreview(
+                    title = getString(R.string.folder_selection_ready),
+                    itemNames = documents.take(6).map { it.displayName },
+                    totalCount = documents.size,
+                    warnings = warnings
+                )
             } catch (cancelled: CancellationException) {
                 mutableScanState.value = DashboardScanState(
                     title = getString(R.string.scan_cancelled),
@@ -363,7 +371,14 @@ class MainActivity : ComponentActivity() {
                     showFileScanMessage(message)
                     return@launch
                 }
-                enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents)
+                pendingDocuments = documents
+                pendingWarnings = emptyList()
+                mutableScanState.value = DashboardScanState(title = getString(R.string.selection_ready))
+                mutableSelectionPreview.value = ScanSelectionPreview(
+                    title = getString(R.string.files_selection_ready),
+                    itemNames = documents.take(6).map { it.displayName },
+                    totalCount = documents.size
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
