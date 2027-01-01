@@ -52,6 +52,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
             val installedCount = signatureDao.countForSource(SignatureUpdateConfig.SOURCE_ID)
             val invalidInstalledCount = signatureDao.countInvalidForSource(SignatureUpdateConfig.SOURCE_ID)
             val installedSourceValid = installedCount > 0 && invalidInstalledCount == 0
+            val repairingSameVersion = release.version == state.lastVersion && !installedSourceValid
             when (SignatureReleasePolicy.evaluate(
                 candidateVersion = release.version,
                 candidateGeneratedAt = release.generatedAtEpochMillis,
@@ -91,33 +92,6 @@ class SignatureUpdateWorker @AssistedInject constructor(
                 metadata.generatedAtEpochMillis == release.generatedAtEpochMillis &&
                 metadata.expiresAtEpochMillis == release.expiresAtEpochMillis) {
                 "Feed metadata does not match the signed release manifest."
-            }
-
-            if (metadata.expiresAtEpochMillis <= now) {
-                return@withContext failedResult("The signed definition release has expired.")
-            }
-            // Reject releases dated more than 24 hours ahead of the device clock.
-            if (metadata.generatedAtEpochMillis > now + FUTURE_CLOCK_TOLERANCE_MS) {
-                return@withContext failedResult("The signed definition release date is too far in the future.")
-            }
-            val installedCount = signatureDao.countForSource(SignatureUpdateConfig.SOURCE_ID)
-            val invalidInstalledCount = signatureDao.countInvalidForSource(SignatureUpdateConfig.SOURCE_ID)
-            val installedSourceValid = installedCount > 0 && invalidInstalledCount == 0
-            val repairingSameVersion = metadata.version == state.lastVersion && !installedSourceValid
-            when (
-                SignatureReleasePolicy.evaluate(
-                    candidateVersion = metadata.version,
-                    candidateGeneratedAt = metadata.generatedAtEpochMillis,
-                    installedVersion = state.lastVersion,
-                    installedGeneratedAt = state.lastGeneratedAt,
-                    installedSourceValid = installedSourceValid
-                )
-            ) {
-                SignatureReleaseDecision.UP_TO_DATE ->
-                    return@withContext Result.success(workDataOf(OUTPUT_STATUS to STATUS_UP_TO_DATE))
-                SignatureReleaseDecision.REJECT_GENERATION_ROLLBACK ->
-                    return@withContext failedResult("The newer feed version has an older generation timestamp. Update rejected.")
-                SignatureReleaseDecision.ACCEPT -> Unit
             }
 
             setProgress(workDataOf(PROGRESS_PHASE to "Validating signature records"))
