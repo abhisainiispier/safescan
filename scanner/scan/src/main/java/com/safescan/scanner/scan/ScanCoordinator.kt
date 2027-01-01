@@ -187,7 +187,9 @@ class ScanCoordinator @Inject constructor(
                 var appRisk = ScanRisk.NO_KNOWN_MATCH
                 var appHasInvalidHash = report.failures.isNotEmpty()
                 var appHasInvalidHashVerdict = false
-                var appHasThreat = false\n                var appHasKnownBenign = false\n                var appHasUnknownHash = false
+                var appHasThreat = false
+                var appHasKnownBenign = false
+                var appHasUnknownHash = false
                 errors += report.failures.size
                 report.failures.forEach { failure ->
                     findingDao.insert(
@@ -261,6 +263,7 @@ class ScanCoordinator @Inject constructor(
                 appRisk = when {
                     appHasThreat -> ScanRisk.MALICIOUS
                     appHasInvalidHash -> ScanRisk.NOT_SCANNED
+                    appHasKnownBenign && !appHasUnknownHash -> ScanRisk.KNOWN_BENIGN
                     else -> ScanRisk.NO_KNOWN_MATCH
                 }
                 scanned++
