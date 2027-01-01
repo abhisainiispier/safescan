@@ -356,7 +356,7 @@ private fun SmartScanScreen(
                     Text(stringResource(R.string.scan_blocked_definitions_message), style = MaterialTheme.typography.bodySmall)
                     Button(onClick = onUpdateNow, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
-                        Text("  " + stringResource(R.string.update_now))
+                        Text(stringResource(R.string.update_now))
                     }
                 }
             }
@@ -576,7 +576,7 @@ private fun HomeScreen(
         item {
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(stringResource(R.string.permission_audit), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         TextButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning) { Text(stringResource(if (scanState.auditRunning) R.string.running else R.string.run_audit)) }
@@ -943,7 +943,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                     Modifier.fillMaxWidth()
                         .background(Brush.linearGradient(
                             if (needsAttention) listOf(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.62f), MaterialTheme.colorScheme.surface)
-                            else listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f))
+                            else listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
                         ))
                         .padding(15.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1088,7 +1088,7 @@ private fun HistoryMetric(label: String, value: String, modifier: Modifier = Mod
 @Composable
 private fun StatusTag(value: String) {
     val normalized = value.uppercase()
-    val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED")
+    val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED", "UNAVAILABLE", "RUNNING")
     val container = if (attention) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (attention) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
     Surface(shape = RoundedCornerShape(50), color = container) {
@@ -1232,8 +1232,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(
                             when (activeUpdate?.state) {
-                                WorkInfo.State.ENQUEUED -> "  " + stringResource(R.string.update_queued)
-                                WorkInfo.State.RUNNING -> "  " + stringResource(R.string.updating)
+                                WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued)
+                                WorkInfo.State.RUNNING -> stringResource(R.string.updating)
                                 else -> "  " + stringResource(R.string.update_now)
                             },
                             fontWeight = FontWeight.Bold
@@ -1253,12 +1253,12 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(stringResource(R.string.what_safescan_checks), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsFeature(Icons.Default.Apps, "Installed\nAPKs", Modifier.weight(1f))
-                        SettingsFeature(Icons.Default.FolderOpen, "Selected\nfiles", Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.Apps, stringResource(R.string.installed_apks), Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.FolderOpen, stringResource(R.string.selected_files), Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsFeature(Icons.Default.Security, "App\npermissions", Modifier.weight(1f))
-                        SettingsFeature(Icons.Default.SystemSecurityUpdate, "Signature\nhashes", Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.Security, stringResource(R.string.app_permissions), Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.SystemSecurityUpdate, stringResource(R.string.signature_hashes), Modifier.weight(1f))
                     }
                 }
             }
@@ -1312,8 +1312,9 @@ private fun formatTimestamp(epochMillis: Long): String =
     DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
 
 @Composable
+@Composable
 private fun formatScanDuration(startedAt: Long, completedAt: Long?): String {
-    if (completedAt == null) return "In progress"
+    if (completedAt == null) return stringResource(R.string.scan_in_progress_duration)
     val elapsedSeconds = ((completedAt - startedAt).coerceAtLeast(0L)) / 1_000L
     val minutes = elapsedSeconds / 60
     val seconds = elapsedSeconds % 60
