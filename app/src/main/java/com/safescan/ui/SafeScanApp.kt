@@ -63,6 +63,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -95,6 +96,7 @@ import com.safescan.scanner.scan.InstalledAppScanWorker
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 data class DashboardScanState(
     val running: Boolean = false,
@@ -1045,6 +1047,15 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeUpdate = updateWork.firstOrNull { !it.state.isFinished }
     val latestUpdate = updateWork.firstOrNull()
+    var showManualUpdateResult by remember { mutableStateOf(false) }
+    var previousManualUpdateId by remember { mutableStateOf<String?>(null) }
+    val isNewManualResult = latestUpdate?.id?.toString() != previousManualUpdateId
+    LaunchedEffect(showManualUpdateResult, activeUpdate?.state, latestUpdate?.id) {
+        if (showManualUpdateResult && isNewManualResult && activeUpdate == null && latestUpdate?.state?.isFinished == true) {
+            delay(10_000)
+            showManualUpdateResult = false
+        }
+    }
     val resultStatus = latestUpdate?.outputData?.getString("signature_update_status")
     val resultVersion = latestUpdate?.outputData?.getLong("signature_update_version", 0L) ?: 0L
     val resultMessage = latestUpdate?.outputData?.getString("signature_update_message")
@@ -1056,14 +1067,14 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
         activeUpdate?.state == WorkInfo.State.RUNNING && activeUpdate.runAttemptCount > 0 ->
             stringResource(R.string.update_retrying, activeUpdate.runAttemptCount)
         activeUpdate?.state == WorkInfo.State.RUNNING -> stringResource(R.string.checking_signed_definitions)
-        latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
+        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
             stringResource(R.string.definitions_updated, resultVersion)
-        latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
+        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
             stringResource(R.string.already_up_to_date)
-        latestUpdate?.state == WorkInfo.State.SUCCEEDED -> stringResource(R.string.update_check_completed)
-        latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED" ->
+        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED -> stringResource(R.string.update_check_completed)
+        showManualUpdateResult && isNewManualResult && (latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED") ->
             resultMessage ?: stringResource(R.string.update_failed_validation)
-        latestUpdate?.state == WorkInfo.State.CANCELLED -> stringResource(R.string.update_check_cancelled)
+        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.CANCELLED -> stringResource(R.string.update_check_cancelled)
         else -> null
     }
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
@@ -1146,12 +1157,9 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                     }
                     Button(
                         onClick = {
+                            previousManualUpdateId = latestUpdate?.id?.toString()
+                            showManualUpdateResult = true
                             SignatureUpdateScheduler.updateNow(context)
-                            android.widget.Toast.makeText(
-                                context,
-                                context.getString(R.string.update_check_queued),
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
                         },
                         enabled = configured && activeUpdate == null,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
