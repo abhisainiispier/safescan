@@ -243,14 +243,25 @@ class MainActivity : ComponentActivity() {
                             val scanned = output.getInt(UserInitiatedScanWorker.KEY_SCANNED, 0)
                             val detections = output.getInt(UserInitiatedScanWorker.KEY_DETECTIONS, 0)
                             val errors = output.getInt(UserInitiatedScanWorker.KEY_ERRORS, 0)
+                            val warnings = output.getStringArray(UserInitiatedScanWorker.KEY_WARNINGS)?.toList().orEmpty()
+                            val isIncomplete = errors > 0 || warnings.isNotEmpty()
+                            val resultMessage = buildList {
+                                add(getString(R.string.scan_result_counts, scanned, detections, errors))
+                                addAll(warnings)
+                            }.joinToString("\n")
                             mutableScanState.value = DashboardScanState(
-                                title = if (detections > 0) getString(R.string.scan_completed_detections) else getString(R.string.scan_completed),
+                                title = when {
+                                    detections > 0 -> getString(R.string.scan_completed_detections)
+                                    isIncomplete -> getString(R.string.scan_needs_review)
+                                    else -> getString(R.string.scan_completed)
+                                },
                                 completed = scanned,
                                 total = scanned,
                                 detections = detections,
                                 errors = errors,
+                                warnings = warnings,
                                 hasScanResult = true,
-                                message = getString(R.string.scan_result_counts, scanned, detections, errors)
+                                message = resultMessage
                             )
                         }
                         WorkInfo.State.FAILED -> {

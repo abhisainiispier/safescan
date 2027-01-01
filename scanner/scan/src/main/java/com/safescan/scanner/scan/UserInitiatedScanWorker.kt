@@ -83,6 +83,7 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                     .putInt(KEY_SCANNED, scanned)
                     .putInt(KEY_DETECTIONS, detections)
                     .putInt(KEY_ERRORS, errors)
+                    .putStringArray(KEY_WARNINGS, savedRequest.warnings.toTypedArray())
                     .build()
             )
         } catch (cancelled: CancellationException) {
@@ -152,6 +153,7 @@ class UserInitiatedScanWorker @AssistedInject constructor(
         const val KEY_CURRENT = "current"
         const val KEY_DETECTIONS = "detections"
         const val KEY_ERRORS = "errors"
+        const val KEY_WARNINGS = "warnings"
         const val KEY_SCANNED = "scanned"
         const val KEY_ERROR = "error"
         private const val CHANNEL_ID = "safescan_scan"

@@ -103,6 +103,7 @@ data class DashboardScanState(
     val total: Int = 0,
     val detections: Int = 0,
     val errors: Int = 0,
+    val warnings: List<String> = emptyList(),
     val hasScanResult: Boolean = false,
     val latestItem: String? = null,
     val message: String? = null,
@@ -288,6 +289,21 @@ private fun SmartScanScreen(
         )
         if (scanState.latestItem != null && scanState.running) {
             Text(stringResource(R.string.currently_checking, scanState.latestItem ?: ""), style = MaterialTheme.typography.bodySmall)
+        }
+        if (!scanState.running && scanState.hasScanResult && scanState.warnings.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(stringResource(R.string.scan_limitations_title), fontWeight = FontWeight.Bold)
+                    scanState.warnings.forEach { warning ->
+                        Text("• $warning", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                }
+            }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricPill(stringResource(R.string.threats), if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
