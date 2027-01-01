@@ -178,7 +178,12 @@ fun SafeScanApp(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+            NavigationBar(
+                modifier = Modifier.height(68.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 0.dp,
+                windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+            ) {
                 AppTab.entries.forEach { tab ->
                     val icon = when (tab) {
                         AppTab.HOME -> Icons.Default.Home
@@ -189,8 +194,9 @@ fun SafeScanApp(
                     NavigationBarItem(
                         selected = activeTab == tab,
                         onClick = { selectedTab = tab.name },
-                        icon = { Icon(icon, contentDescription = stringResource(tab.titleRes)) },
-                        label = { Text(stringResource(tab.titleRes)) }
+                        icon = { Icon(icon, contentDescription = stringResource(tab.titleRes), modifier = Modifier.size(21.dp)) },
+                        label = { Text(stringResource(tab.titleRes), style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                        alwaysShowLabel = true
                     )
                 }
             }
@@ -806,19 +812,29 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, checkedTotal: Int, de
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.history_search_hint)) },
-                leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.history_search_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1
+                    )
+                },
+                leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null, modifier = Modifier.size(21.dp)) },
                 trailingIcon = {
-                    IconButton(onClick = { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Default.Sort, contentDescription = null)
-                            Text(stringResource(if (selectedSort == "NEWEST") R.string.newest_filter else R.string.oldest_filter), style = MaterialTheme.typography.labelSmall)
-                        }
+                    IconButton(
+                        onClick = { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" },
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Sort,
+                            contentDescription = stringResource(if (selectedSort == "NEWEST") R.string.oldest_filter else R.string.newest_filter),
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 },
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(18.dp)
             )
         }
         item {
