@@ -74,12 +74,12 @@ jobs:
               while IFS= read -r file; do
                 [[ -n "$file" ]] || continue
                 case "$file" in
-                  app/*|core/*|scanner/*|feature/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml|.github/workflows/android-ci.yml)
+                  README.md|app/*|core/*|scanner/*|feature/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml|.github/workflows/android-ci.yml)
                     android=true
                     ;;
                 esac
                 case "$file" in
-                  app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  README.md|app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     build_apk=true
                     ;;
                 esac
@@ -92,7 +92,7 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  app/src/main/*|app/src/test/*|core/*/src/main/*|core/*/src/test/*|scanner/*/src/main/*|scanner/*/src/test/*|feature/*/src/main/*|feature/*/src/test/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  README.md|app/src/main/*|app/src/test/*|core/*/src/main/*|core/*/src/test/*|scanner/*/src/main/*|scanner/*/src/test/*|feature/*/src/main/*|feature/*/src/test/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     unit_tests=true
                     ;;
                 esac
@@ -107,7 +107,7 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  app/src/main/*|app/build.gradle.kts|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  README.md|app/src/main/*|app/build.gradle.kts|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     release=true
                     ;;
                 esac
