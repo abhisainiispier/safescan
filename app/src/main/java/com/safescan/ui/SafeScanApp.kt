@@ -1213,13 +1213,9 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val resultVersion = latestUpdate?.outputData?.getLong("signature_update_version", 0L) ?: 0L
     val resultMessage = latestUpdate?.outputData?.getString("signature_update_message")
     val progressMessage = activeUpdate?.progress?.getString("signature_update_phase")
+    val anyActiveUpdate = activeUpdate != null || activeClassifiedUpdate != null
     val updateStatus = when {
-        activeUpdate?.state == WorkInfo.State.ENQUEUED && activeUpdate.runAttemptCount > 0 ->
-            stringResource(R.string.update_network_retry, activeUpdate.runAttemptCount)
-        activeUpdate?.state == WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued_waiting_network)
-        activeUpdate?.state == WorkInfo.State.RUNNING && activeUpdate.runAttemptCount > 0 ->
-            stringResource(R.string.update_retrying, activeUpdate.runAttemptCount)
-        activeUpdate?.state == WorkInfo.State.RUNNING -> stringResource(R.string.checking_signed_definitions)
+        anyActiveUpdate -> stringResource(R.string.checking_signed_definitions)
         showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
             stringResource(R.string.definitions_updated, resultVersion)
         showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
@@ -1289,24 +1285,6 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         }
                     }
                     Text(stringResource(if (configured) R.string.automatic_updates_daily else R.string.signed_feed_not_configured), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (activeClassifiedUpdate != null || latestClassifiedUpdate != null) {
-                        val classifiedMessage = when {
-                            activeClassifiedUpdate?.state == WorkInfo.State.ENQUEUED -> "Classified definitions update queued"
-                            activeClassifiedUpdate?.state == WorkInfo.State.RUNNING ->
-                                activeClassifiedUpdate.progress.getString("classified_update_phase") ?: "Updating malicious and benign definitions"
-                            latestClassifiedUpdate?.state == WorkInfo.State.SUCCEEDED -> {
-                                val maliciousCount = latestClassifiedUpdate.outputData.getInt("classified_malicious_count", 0)
-                                val benignCount = latestClassifiedUpdate.outputData.getInt("classified_benign_count", 0)
-                                "Research labels installed: $maliciousCount malicious, $benignCount benign"
-                            }
-                            latestClassifiedUpdate?.state == WorkInfo.State.FAILED ->
-                                latestClassifiedUpdate.outputData.getString("classified_update_message") ?: "Classified definitions update failed"
-                            else -> null
-                        }
-                        classifiedMessage?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
                     updateStatus?.let { status ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (activeUpdate?.state == WorkInfo.State.RUNNING) {
