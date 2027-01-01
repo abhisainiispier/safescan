@@ -169,6 +169,35 @@ jobs:
         if: steps.changes.outputs.unit_tests == 'true' && steps.changes.outputs.build_apk != 'true'
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: Verify published classified feeds use the app-pinned signing key
+        if: steps.changes.outputs.android == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/classified-feed-key-check"
+          mkdir -p "$work"
+          base="https://github.com/abhisainiispier/safescan-malware-db/releases/download/research-latest"
+          for feed in research-malicious-signatures research-benign-signatures; do
+            curl -fsSL --retry 3 "$base/$feed.tsv" -o "$work/$feed.tsv"
+            curl -fsSL --retry 3 "$base/$feed.sig.b64" -o "$work/$feed.sig.b64"
+            base64 --decode "$work/$feed.sig.b64" > "$work/$feed.sig"
+          done
+          python - <<'PY'
+          import base64
+          import re
+          from pathlib import Path
+
+          source = Path("scanner/detection/src/main/java/com/safescan/scanner/detection/SignatureUpdateConfig.kt").read_text()
+          match = re.search(r'RSA_PUBLIC_KEY_X509_BASE64\\s*=\\s*"([A-Za-z0-9+/=]+)"', source)
+          if not match:
+              raise SystemExit("Could not extract the app-pinned RSA public key")
+          Path("$RUNNER_TEMP/classified-feed-key-check/app-public.der").write_bytes(base64.b64decode(match.group(1)))
+          PY
+          openssl pkey -pubin -inform DER -in "$work/app-public.der" -out "$work/app-public.pem"
+          for feed in research-malicious-signatures research-benign-signatures; do
+            openssl dgst -sha256 -verify "$work/app-public.pem" -signature "$work/$feed.sig" "$work/$feed.tsv"
+          done
+
       - name: Compile Android instrumentation tests
         if: steps.changes.outputs.scan_instrumentation == 'true'
         run: ./gradlew :scanner:scan:compileDebugAndroidTestKotlin --stacktrace
