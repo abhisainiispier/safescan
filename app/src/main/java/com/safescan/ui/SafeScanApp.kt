@@ -141,7 +141,6 @@ fun SafeScanApp(
     val activeTab = AppTab.valueOf(selectedTab)
     BackHandler(enabled = activeTab != AppTab.HOME) { selectedTab = AppTab.HOME.name }
     val snackbarHostState = remember { SnackbarHostState() }
-    val clipboardManager = LocalClipboardManager.current
     LaunchedEffect(scanState.message) {
         scanState.message?.takeIf { it.isNotBlank() }?.let { snackbarHostState.showSnackbar(it) }
     }
@@ -744,6 +743,7 @@ private fun ActionCard(
 
 @Composable
 private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onDeleteSession: (String) -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
+    val clipboardManager = LocalClipboardManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
     var selectedSort by rememberSaveable { mutableStateOf("NEWEST") }
