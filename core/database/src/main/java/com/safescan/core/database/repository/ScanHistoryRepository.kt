@@ -28,6 +28,9 @@ class ScanHistoryRepository @Inject constructor(
 
     fun observeHistoryCount(): Flow<Int> = sessions.observeCount()
 
+    /** SQLite calculates these metrics across every persisted scan session. */
+    fun observeHistoryTotals(): Flow<ScanHistoryTotals> = sessions.observeHistoryTotals()
+
     fun observeSession(scanId: String): Flow<ScanHistoryEntry?> =
         sessions.observeWithFindings(scanId).map { entry ->
             entry?.let { ScanHistoryEntry(it.session, it.findings) }

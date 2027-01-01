@@ -11,6 +11,12 @@ import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.core.database.entity.ScanSessionEntity
 import kotlinx.coroutines.flow.Flow
 
+data class ScanHistoryTotals(
+    val scanCount: Int,
+    val itemsChecked: Int,
+    val threats: Int
+)
+
 data class ScanSessionWithFindings(
     @Embedded val session: ScanSessionEntity,
     @Relation(
@@ -52,6 +58,14 @@ interface ScanSessionDao {
 
     @Query("DELETE FROM scan_sessions WHERE startedAtEpochMillis < :cutoffEpochMillis")
     suspend fun deleteOlderThan(cutoffEpochMillis: Long): Int
+
+    @Query("""
+        SELECT COUNT(*) AS scanCount,
+               COALESCE(SUM(scannedItemCount), 0) AS itemsChecked,
+               COALESCE(SUM(detectionCount), 0) AS threats
+        FROM scan_sessions
+    """)
+    fun observeHistoryTotals(): Flow<ScanHistoryTotals>
 
     @Query("SELECT COUNT(*) FROM scan_sessions")
     fun observeCount(): Flow<Int>

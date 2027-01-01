@@ -91,9 +91,16 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                     .build()
             )
         } catch (cancelled: CancellationException) {
-            // WorkManager may stop and reschedule this worker. Keep the durable request
-            // until a terminal success or failure so the replacement attempt can reload it.
+            // Explicit user cancellation is marked before WorkManager is cancelled.
+            // Platform stops have no marker, so their request remains resumable.
+            inputData.getString(KEY_REQUEST_ID)?.let { requestId ->
+                val store = ScanRequestStore(applicationContext)
+                if (store.wasUserCancelled(requestId)) store.delete(requestId)
+            }
             throw cancelled
+        } catch (error: DefinitionsUnavailableException) {
+            inputData.getString(KEY_REQUEST_ID)?.let { ScanRequestStore(applicationContext).delete(it) }
+            failure(error.message ?: "Virus definitions are missing or outdated.", ERROR_CODE_DEFINITIONS_UNAVAILABLE)
         } catch (error: Exception) {
             inputData.getString(KEY_REQUEST_ID)?.let { ScanRequestStore(applicationContext).delete(it) }
             failure(error.message ?: error.javaClass.simpleName)
@@ -144,8 +151,8 @@ class UserInitiatedScanWorker @AssistedInject constructor(
             .setOnlyAlertOnce(true)
             .build()
 
-    private fun failure(message: String): Result = Result.failure(
-        Data.Builder().putString(KEY_ERROR, message).build()
+    private fun failure(message: String, errorCode: String = ERROR_CODE_SCAN_FAILED): Result = Result.failure(
+        Data.Builder().putString(KEY_ERROR, message).putString(KEY_ERROR_CODE, errorCode).build()
     )
 
     companion object {
@@ -164,6 +171,9 @@ class UserInitiatedScanWorker @AssistedInject constructor(
         const val KEY_WARNINGS = "warnings"
         const val KEY_SCANNED = "scanned"
         const val KEY_ERROR = "error"
+        const val KEY_ERROR_CODE = "error_code"
+        const val ERROR_CODE_SCAN_FAILED = "SCAN_FAILED"
+        const val ERROR_CODE_DEFINITIONS_UNAVAILABLE = "DEFINITIONS_UNAVAILABLE"
         private const val CHANNEL_ID = "safescan_scan"
         private const val NOTIFICATION_ID = 4201
     }

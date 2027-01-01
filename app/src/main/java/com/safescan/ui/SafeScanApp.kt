@@ -149,7 +149,10 @@ fun SafeScanApp(
     val uiScope = rememberCoroutineScope()
     var historyLimit by rememberSaveable { mutableStateOf(100) }
     val history by historyRepository.observeHistory(historyLimit).collectAsStateWithLifecycle(initialValue = emptyList())
-    val totalHistoryCount by historyRepository.observeHistoryCount().collectAsStateWithLifecycle(initialValue = 0)
+    val historyTotals by historyRepository.observeHistoryTotals().collectAsStateWithLifecycle(
+        initialValue = com.safescan.core.database.dao.ScanHistoryTotals(0, 0, 0)
+    )
+    val totalHistoryCount = historyTotals.scanCount
     val context = LocalContext.current
     val automaticScanWork by remember(context) {
         WorkManager.getInstance(context).getWorkInfosByTagFlow(InstalledAppScanWorker.TAG)
@@ -783,11 +786,8 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "CANCELLED", "FAILED", "ERROR")
         }
     )
-    val checkedTotal = history.sumOf { it.session.scannedItemCount }
-    val verdictSummary = ScanHistoryVerdictSummary.from(
-        history.flatMap { entry -> entry.findings.map { finding -> finding.riskLevel } }
-    )
-    val detectionTotal = verdictSummary.confirmedThreats
+    val checkedTotal = historyTotals.itemsChecked
+    val detectionTotal = historyTotals.threats
     val reviewTotal = history.count { entry ->
         !entry.session.errorMessage.isNullOrBlank() ||
             entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||

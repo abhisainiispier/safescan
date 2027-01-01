@@ -67,8 +67,20 @@ class ScanRequestStore(context: Context) {
     }
 
     @Synchronized
+    fun markUserCancelled(id: String) {
+        if (isValidId(id)) File(directory, "$id.cancelled").writeText("user")
+    }
+
+    @Synchronized
+    fun wasUserCancelled(id: String): Boolean =
+        isValidId(id) && File(directory, "$id.cancelled").isFile
+
+    @Synchronized
     fun delete(id: String) {
-        if (isValidId(id)) fileFor(id).delete()
+        if (isValidId(id)) {
+            fileFor(id).delete()
+            File(directory, "$id.cancelled").delete()
+        }
     }
 
     private fun fileFor(id: String) = File(directory, "$id.request")

@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private val audits = mutableAudits.asStateFlow()
     private var permissionAuditJob: Job? = null
     private var folderListingJob: Job? = null
+    @Volatile private var activeScanRequestId: String? = null
 
     private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
     private val pendingUninstallPreferences by lazy { getSharedPreferences("safescan_pending_uninstall", MODE_PRIVATE) }
@@ -204,6 +205,7 @@ class MainActivity : ComponentActivity() {
                 warnings = warnings
             )
         }
+        activeScanRequestId = requestId
         val input = Data.Builder()
             .putString(UserInitiatedScanWorker.KEY_KIND, kind)
             .putString(UserInitiatedScanWorker.KEY_REQUEST_ID, requestId)
@@ -242,6 +244,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         WorkInfo.State.SUCCEEDED -> {
+                            activeScanRequestId = null
                             val output = work.outputData
                             val scanned = output.getInt(UserInitiatedScanWorker.KEY_SCANNED, 0)
                             val detections = output.getInt(UserInitiatedScanWorker.KEY_DETECTIONS, 0)
@@ -268,15 +271,18 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         WorkInfo.State.FAILED -> {
+                            activeScanRequestId = null
                             val message = work.outputData.getString(UserInitiatedScanWorker.KEY_ERROR)
                                 ?: getString(R.string.unexpected_scan_error)
                             mutableScanState.value = DashboardScanState(
                                 title = getString(R.string.scan_could_not_start),
                                 message = message,
-                                definitionsUnavailable = message.startsWith("Virus definitions are missing or outdated", ignoreCase = true)
+                                definitionsUnavailable = work.outputData.getString(UserInitiatedScanWorker.KEY_ERROR_CODE) ==
+                                    UserInitiatedScanWorker.ERROR_CODE_DEFINITIONS_UNAVAILABLE
                             )
                         }
                         WorkInfo.State.CANCELLED -> {
+                            activeScanRequestId = null
                             mutableScanState.value = mutableScanState.value.copy(
                                 running = false,
                                 title = getString(R.string.scan_cancelled),
@@ -412,6 +418,9 @@ class MainActivity : ComponentActivity() {
             title = getString(R.string.stopping_scan),
             message = getString(R.string.saving_scan_history)
         )
+        activeScanRequestId?.let { requestId ->
+            ScanRequestStore(applicationContext).markUserCancelled(requestId)
+        }
         WorkManager.getInstance(applicationContext).cancelUniqueWork(UserInitiatedScanWorker.UNIQUE_WORK_NAME)
     }
 
