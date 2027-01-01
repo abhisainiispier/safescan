@@ -35,6 +35,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ManageSearch
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -732,7 +735,14 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.history_search_hint)) },
                 leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
-                trailingIcon = { Icon(Icons.Default.Refresh, contentDescription = if (selectedSort == "NEWEST") stringResource(R.string.history_sort_oldest) else stringResource(R.string.history_sort_newest), modifier = Modifier.clickable { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) },
+                trailingIcon = {
+                    IconButton(onClick = { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) {
+                        Icon(
+                            Icons.Default.Sort,
+                            contentDescription = if (selectedSort == "NEWEST") stringResource(R.string.history_sort_oldest) else stringResource(R.string.history_sort_newest)
+                        )
+                    }
+                },
                 shape = RoundedCornerShape(24.dp)
             )
         }
@@ -742,12 +752,21 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(
-                    "ALL" to "☷  " + stringResource(R.string.all_filter),
-                    "DETECTIONS" to "⛨  " + stringResource(R.string.threats),
-                    "NEEDS_REVIEW" to "⚠  " + stringResource(R.string.needs_review),
-                    "CANCELLED" to "⊗  " + stringResource(R.string.cancelled_filter)
-                ).forEach { (value, label) ->
-                    FilterChip(selected = selectedFilter == value, onClick = { selectedFilter = value }, label = { Text(label) })
+                    Triple("ALL", Icons.Default.History, stringResource(R.string.all_filter)),
+                    Triple("DETECTIONS", Icons.Default.WarningAmber, stringResource(R.string.threats)),
+                    Triple("NEEDS_REVIEW", Icons.Default.ManageSearch, stringResource(R.string.needs_review)),
+                    Triple("CANCELLED", Icons.Default.Cancel, stringResource(R.string.cancelled_filter))
+                ).forEach { (value, icon, label) ->
+                    FilterChip(
+                        selected = selectedFilter == value,
+                        onClick = { selectedFilter = value },
+                        label = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(label)
+                            }
+                        }
+                    )
                 }
             }
         }
