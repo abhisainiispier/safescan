@@ -32,9 +32,47 @@ class SignatureUpdateWorker @AssistedInject constructor(
         ) return@withContext failedResult("Signed definition feed is not configured.")
 
         try {
-            setProgress(workDataOf(PROGRESS_PHASE to "Downloading definition database"))
+            // Fetch and authenticate the tiny release manifest before touching the full feed.
+            setProgress(workDataOf(PROGRESS_PHASE to "Checking signed release manifest"))
+            val manifestBytes = downloadHttps(SignatureUpdateConfig.MANIFEST_URL, 256 * 1024)
+            val manifestSignature = downloadHttps(
+                SignatureUpdateConfig.MANIFEST_SIGNATURE_URL,
+                SignatureUpdateConfig.MAX_SIGNATURE_BYTES
+            ).toString(Charsets.US_ASCII).trim()
+            require(verifier.verify(manifestBytes, manifestSignature, SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64)) {
+                "Release manifest failed signature verification."
+            }
+            val release = RuntimeReleaseManifest.parse(manifestBytes.toString(Charsets.UTF_8))
+            val now = System.currentTimeMillis()
+            require(release.expiresAtEpochMillis > now) { "The signed definition release has expired." }
+            require(release.generatedAtEpochMillis <= now + FUTURE_CLOCK_TOLERANCE_MS) {
+                "The signed definition release date is too far in the future."
+            }
+            val state = SignatureUpdateState(applicationContext)
+            val installedCount = signatureDao.countForSource(SignatureUpdateConfig.SOURCE_ID)
+            val invalidInstalledCount = signatureDao.countInvalidForSource(SignatureUpdateConfig.SOURCE_ID)
+            val installedSourceValid = installedCount > 0 && invalidInstalledCount == 0
+            val repairingSameVersion = release.version == state.lastVersion && !installedSourceValid
+            when (SignatureReleasePolicy.evaluate(
+                candidateVersion = release.version,
+                candidateGeneratedAt = release.generatedAtEpochMillis,
+                installedVersion = state.lastVersion,
+                installedGeneratedAt = state.lastGeneratedAt,
+                installedSourceValid = installedSourceValid
+            )) {
+                SignatureReleaseDecision.UP_TO_DATE ->
+                    return@withContext Result.success(workDataOf(OUTPUT_STATUS to STATUS_UP_TO_DATE))
+                SignatureReleaseDecision.REJECT_GENERATION_ROLLBACK ->
+                    return@withContext failedResult("The signed manifest indicates a release rollback.")
+                SignatureReleaseDecision.ACCEPT -> Unit
+            }
+
+            setProgress(workDataOf(PROGRESS_PHASE to "Downloading new definition database"))
             val feed = downloadHttps(SignatureUpdateConfig.FEED_URL, SignatureUpdateConfig.MAX_FEED_BYTES)
             currentCoroutineContext().ensureActive()
+            val actualDigest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(feed).joinToString("") { "%02x".format(it) }
+            require(actualDigest == release.feedSha256) { "Downloaded feed does not match the signed manifest digest." }
             setProgress(workDataOf(PROGRESS_PHASE to "Downloading release signature"))
             val detachedSignature = downloadHttps(
                 SignatureUpdateConfig.SIGNATURE_URL,
@@ -48,36 +86,12 @@ class SignatureUpdateWorker @AssistedInject constructor(
             }
 
             setProgress(workDataOf(PROGRESS_PHASE to "Validating release metadata"))
-            val now = System.currentTimeMillis()
             val feedText = feed.toString(Charsets.UTF_8)
             val metadata = SignedFeedMetadata.parse(feedText)
-            val state = SignatureUpdateState(applicationContext)
-
-            if (metadata.expiresAtEpochMillis <= now) {
-                return@withContext failedResult("The signed definition release has expired.")
-            }
-            // Reject releases dated more than 24 hours ahead of the device clock.
-            if (metadata.generatedAtEpochMillis > now + FUTURE_CLOCK_TOLERANCE_MS) {
-                return@withContext failedResult("The signed definition release date is too far in the future.")
-            }
-            val installedCount = signatureDao.countForSource(SignatureUpdateConfig.SOURCE_ID)
-            val invalidInstalledCount = signatureDao.countInvalidForSource(SignatureUpdateConfig.SOURCE_ID)
-            val installedSourceValid = installedCount > 0 && invalidInstalledCount == 0
-            val repairingSameVersion = metadata.version == state.lastVersion && !installedSourceValid
-            when (
-                SignatureReleasePolicy.evaluate(
-                    candidateVersion = metadata.version,
-                    candidateGeneratedAt = metadata.generatedAtEpochMillis,
-                    installedVersion = state.lastVersion,
-                    installedGeneratedAt = state.lastGeneratedAt,
-                    installedSourceValid = installedSourceValid
-                )
-            ) {
-                SignatureReleaseDecision.UP_TO_DATE ->
-                    return@withContext Result.success(workDataOf(OUTPUT_STATUS to STATUS_UP_TO_DATE))
-                SignatureReleaseDecision.REJECT_GENERATION_ROLLBACK ->
-                    return@withContext failedResult("The newer feed version has an older generation timestamp. Update rejected.")
-                SignatureReleaseDecision.ACCEPT -> Unit
+            require(metadata.version == release.version &&
+                metadata.generatedAtEpochMillis == release.generatedAtEpochMillis &&
+                metadata.expiresAtEpochMillis == release.expiresAtEpochMillis) {
+                "Feed metadata does not match the signed release manifest."
             }
 
             setProgress(workDataOf(PROGRESS_PHASE to "Validating signature records"))
