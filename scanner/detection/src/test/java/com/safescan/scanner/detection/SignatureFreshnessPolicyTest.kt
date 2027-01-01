@@ -42,7 +42,19 @@ class SignatureFreshnessPolicyTest {
     }
 
     @Test
-    fun rejectsFutureGenerationTimestamp() {
-        assertEquals(SignatureFreshnessPolicy.Freshness.INVALID, SignatureFreshnessPolicy.evaluate(now + 1, now))
+    fun acceptsFutureGenerationTimestampWithinTwentyFourHourClockTolerance() {
+        assertEquals(SignatureFreshnessPolicy.Freshness.FRESH, SignatureFreshnessPolicy.evaluate(now + 1, now))
+        assertEquals(
+            SignatureFreshnessPolicy.Freshness.FRESH,
+            SignatureFreshnessPolicy.evaluate(now + 24L * 60 * 60 * 1000, now)
+        )
+    }
+
+    @Test
+    fun rejectsFutureGenerationTimestampBeyondTwentyFourHourClockTolerance() {
+        assertEquals(
+            SignatureFreshnessPolicy.Freshness.INVALID,
+            SignatureFreshnessPolicy.evaluate(now + 24L * 60 * 60 * 1000 + 1, now)
+        )
     }
 }
