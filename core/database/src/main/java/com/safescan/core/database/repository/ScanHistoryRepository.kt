@@ -1,6 +1,7 @@
 package com.safescan.core.database.repository
 
 import com.safescan.core.database.SafeScanDatabase
+import com.safescan.core.database.dao.ScanHistoryTotals
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
