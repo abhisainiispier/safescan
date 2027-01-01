@@ -3,6 +3,7 @@ package com.safescan.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.safescan.core.database.SafeScanDatabase
+import com.safescan.core.database.dao.ClassifiedSignatureDao
 import com.safescan.core.database.dao.FileFingerprintDao
 import com.safescan.core.database.dao.MalwareSignatureDao
 import com.safescan.core.database.dao.ScanFindingDao
@@ -26,7 +27,7 @@ object DatabaseModule {
             context,
             SafeScanDatabase::class.java,
             SafeScanDatabase.DATABASE_NAME
-        ).build()
+        ).addMigrations(SafeScanDatabase.MIGRATION_1_2).build()
 
     @Provides
     fun provideScanSessionDao(database: SafeScanDatabase): ScanSessionDao =
@@ -39,6 +40,10 @@ object DatabaseModule {
     @Provides
     fun provideMalwareSignatureDao(database: SafeScanDatabase): MalwareSignatureDao =
         database.malwareSignatureDao()
+
+    @Provides
+    fun provideClassifiedSignatureDao(database: SafeScanDatabase): ClassifiedSignatureDao =
+        database.classifiedSignatureDao()
 
     @Provides
     fun provideFileFingerprintDao(database: SafeScanDatabase): FileFingerprintDao =

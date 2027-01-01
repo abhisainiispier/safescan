@@ -88,6 +88,21 @@ class ScanCoordinator @Inject constructor(
                         )
                         ScanRisk.MALICIOUS
                     }
+                    is HashVerdict.KnownBenignMatch -> {
+                        findingDao.insert(
+                            ScanFindingEntity(
+                                scanId = scanId,
+                                itemType = "FILE",
+                                displayName = document.displayName,
+                                documentUri = document.uri.toString(),
+                                sha256 = hash.sha256,
+                                riskLevel = "KNOWN_BENIGN",
+                                reason = "SHA-256 matched a dataset-labelled benign sample; this is not a safety guarantee.",
+                                detectedAtEpochMillis = System.currentTimeMillis()
+                            )
+                        )
+                        ScanRisk.KNOWN_BENIGN
+                    }
                     HashVerdict.NoKnownMatch -> ScanRisk.NO_KNOWN_MATCH
                     is HashVerdict.InvalidHash -> {
                         errors++
@@ -173,6 +188,8 @@ class ScanCoordinator @Inject constructor(
                 var appHasInvalidHash = report.failures.isNotEmpty()
                 var appHasInvalidHashVerdict = false
                 var appHasThreat = false
+                var appHasKnownBenign = false
+                var appHasUnknownHash = false
                 errors += report.failures.size
                 report.failures.forEach { failure ->
                     findingDao.insert(
@@ -207,7 +224,22 @@ class ScanCoordinator @Inject constructor(
                                 )
                             }
                         }
-                        HashVerdict.NoKnownMatch -> Unit
+                        is HashVerdict.KnownBenignMatch -> {
+                            appHasKnownBenign = true
+                            findingDao.insert(
+                                ScanFindingEntity(
+                                    scanId = scanId,
+                                    itemType = "APP_APK",
+                                    displayName = app.displayName,
+                                    packageName = app.packageName,
+                                    sha256 = apk.sha256,
+                                    riskLevel = "KNOWN_BENIGN",
+                                    reason = "APK SHA-256 matched a dataset-labelled benign sample; this is not a safety guarantee.",
+                                    detectedAtEpochMillis = System.currentTimeMillis()
+                                )
+                            )
+                        }
+                        HashVerdict.NoKnownMatch -> appHasUnknownHash = true
                         is HashVerdict.InvalidHash -> {
                             appHasInvalidHash = true
                             appHasInvalidHashVerdict = true
@@ -231,6 +263,7 @@ class ScanCoordinator @Inject constructor(
                 appRisk = when {
                     appHasThreat -> ScanRisk.MALICIOUS
                     appHasInvalidHash -> ScanRisk.NOT_SCANNED
+                    appHasKnownBenign && !appHasUnknownHash -> ScanRisk.KNOWN_BENIGN
                     else -> ScanRisk.NO_KNOWN_MATCH
                 }
                 scanned++

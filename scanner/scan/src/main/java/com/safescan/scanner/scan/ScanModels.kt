@@ -13,7 +13,7 @@ data class SelectedDocument(
     val displayName: String
 )
 
-enum class ScanRisk { MALICIOUS, NO_KNOWN_MATCH, NOT_SCANNED }
+enum class ScanRisk { MALICIOUS, KNOWN_BENIGN, NO_KNOWN_MATCH, NOT_SCANNED }
 
 enum class ScanKind(val databaseValue: String) { QUICK("QUICK"), FILE("FILE") }
 
