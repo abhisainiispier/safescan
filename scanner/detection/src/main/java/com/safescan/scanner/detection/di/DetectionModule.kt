@@ -2,7 +2,7 @@ package com.safescan.scanner.detection.di
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.safescan.core.database.dao.MalwareSignatureDao
+import com.safescan.core.database.dao.MalwareSignatureDao\nimport com.safescan.core.database.dao.ClassifiedSignatureDao
 import com.safescan.scanner.detection.SignatureFeedParser
 import com.safescan.scanner.detection.SignatureLookup
 import com.safescan.scanner.detection.SignatureUpdateState
@@ -47,7 +47,7 @@ object DetectionModule {
 
     @Provides
     @Singleton
-    fun provideSignatureFeedParser(): SignatureFeedParser = SignatureFeedParser()
+    fun provideSignatureFeedParser(): SignatureFeedParser = SignatureFeedParser()\n\n    @Provides\n    @Singleton\n    fun provideClassifiedSignatureFeedParser(): com.safescan.scanner.detection.ClassifiedSignatureFeedParser =\n        com.safescan.scanner.detection.ClassifiedSignatureFeedParser()
 
     @Provides
     @Singleton
