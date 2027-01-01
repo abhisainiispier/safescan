@@ -191,10 +191,8 @@ fun SafeScanApp(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar(
-                modifier = Modifier.height(68.dp),
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 0.dp,
-                windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+                tonalElevation = 0.dp
             ) {
                 AppTab.entries.forEach { tab ->
                     val icon = when (tab) {
