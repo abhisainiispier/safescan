@@ -23,6 +23,7 @@ import com.safescan.scanner.permissions.PermissionAuditEngine
 import com.safescan.scanner.scan.InstalledAppSource
 import com.safescan.scanner.scan.SafDocumentTreeWalker
 import com.safescan.scanner.scan.SavedDocumentSelectionPolicy
+import com.safescan.scanner.scan.ScanRequestStore
 import com.safescan.scanner.scan.ThreatActionHandler
 import com.safescan.scanner.scan.UserInitiatedScanWorker
 import com.safescan.core.database.entity.ScanFindingEntity
@@ -195,11 +196,14 @@ class MainActivity : ComponentActivity() {
         documents: List<com.safescan.scanner.scan.SelectedDocument> = emptyList(),
         warnings: List<String> = emptyList()
     ) {
+        val requestId = ScanRequestStore(applicationContext).save(
+            kind = kind,
+            documents = documents,
+            warnings = warnings
+        )
         val input = Data.Builder()
             .putString(UserInitiatedScanWorker.KEY_KIND, kind)
-            .putStringArray(UserInitiatedScanWorker.KEY_URIS, documents.map { it.uri.toString() }.toTypedArray())
-            .putStringArray(UserInitiatedScanWorker.KEY_NAMES, documents.map { it.displayName }.toTypedArray())
-            .putStringArray(UserInitiatedScanWorker.KEY_PRE_SCAN_WARNINGS, warnings.toTypedArray())
+            .putString(UserInitiatedScanWorker.KEY_REQUEST_ID, requestId)
             .build()
         val request = OneTimeWorkRequestBuilder<UserInitiatedScanWorker>()
             .setInputData(input)

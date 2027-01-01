@@ -33,23 +33,23 @@ class UserInitiatedScanWorker @AssistedInject constructor(
         val kind = inputData.getString(KEY_KIND) ?: return failure("Unknown scan type.")
         return try {
             setForeground(foregroundInfo("Preparing scan…"))
-            val documents = if (kind == KIND_FILES) {
-                val uris = inputData.getStringArray(KEY_URIS).orEmpty()
-                val names = inputData.getStringArray(KEY_NAMES).orEmpty()
-                if (uris.isEmpty() || uris.size != names.size) {
-                    return failure("The selected files are unavailable. Select them again.")
-                }
-                uris.indices.map { index ->
-                    SelectedDocument(android.net.Uri.parse(uris[index]), names[index])
-                }
-            } else emptyList()
+            val requestId = inputData.getString(KEY_REQUEST_ID)
+                ?: return failure("The scan request is missing. Select the files again.")
+            val requestStore = ScanRequestStore(applicationContext)
+            val savedRequest = requestStore.load(requestId)
+                ?: return failure("The saved scan request is unavailable. Select the files again.")
+            if (savedRequest.kind != kind) {
+                requestStore.delete(requestId)
+                return failure("The saved scan request is invalid. Select the files again.")
+            }
+            val documents = savedRequest.documents
 
             val flow = if (kind == KIND_QUICK) {
                 val apps = installedAppSource.getInstalledApps()
                 if (apps.isEmpty()) return failure("No visible apps were available to scan.")
                 scanCoordinator.quickScan(apps)
             } else {
-                val warnings = inputData.getStringArray(KEY_PRE_SCAN_WARNINGS)?.toList().orEmpty()
+                val warnings = savedRequest.warnings
                 scanCoordinator.fileScan(applicationContext.contentResolver, documents, warnings)
             }
 
@@ -77,6 +77,7 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                     }
                 }
             }
+            requestStore.delete(requestId)
             Result.success(
                 Data.Builder()
                     .putInt(KEY_SCANNED, scanned)
@@ -85,8 +86,10 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                     .build()
             )
         } catch (cancelled: CancellationException) {
+            inputData.getString(KEY_REQUEST_ID)?.let { ScanRequestStore(applicationContext).delete(it) }
             throw cancelled
         } catch (error: Exception) {
+            inputData.getString(KEY_REQUEST_ID)?.let { ScanRequestStore(applicationContext).delete(it) }
             failure(error.message ?: error.javaClass.simpleName)
         }
     }
@@ -142,9 +145,7 @@ class UserInitiatedScanWorker @AssistedInject constructor(
         const val KIND_QUICK = "QUICK"
         const val KIND_FILES = "FILES"
         const val KEY_KIND = "kind"
-        const val KEY_URIS = "uris"
-        const val KEY_NAMES = "names"
-        const val KEY_PRE_SCAN_WARNINGS = "pre_scan_warnings"
+        const val KEY_REQUEST_ID = "request_id"
         const val KEY_SCAN_ID = "scan_id"
         const val KEY_COMPLETED = "completed"
         const val KEY_TOTAL = "total"
