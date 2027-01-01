@@ -136,6 +136,9 @@ fun SafeScanApp(
     val activeTab = AppTab.valueOf(selectedTab)
     BackHandler(enabled = activeTab != AppTab.HOME) { selectedTab = AppTab.HOME.name }
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(scanState.message) {
+        scanState.message?.takeIf { it.isNotBlank() }?.let { snackbarHostState.showSnackbar(it) }
+    }
     var pendingFinding by remember { mutableStateOf<ScanFindingEntity?>(null) }
     var historyLimit by rememberSaveable { mutableStateOf(100) }
     val history by historyRepository.observeHistory(historyLimit).collectAsStateWithLifecycle(initialValue = emptyList())
@@ -1226,8 +1229,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(stringResource(R.string.realtime_protection_inactive), fontWeight = FontWeight.Medium)
-                            Text(stringResource(R.string.on_demand_scans_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.package_change_scanning_available), fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.package_change_scanning_description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Text(stringResource(R.string.local_scans_network_updates), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

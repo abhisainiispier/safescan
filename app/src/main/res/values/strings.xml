@@ -33,6 +33,8 @@
     <string name="protection_info">Protection info</string>
     <string name="realtime_protection_inactive">Real-time protection inactive</string>
     <string name="on_demand_scans_only">On-demand scans only</string>
+    <string name="package_change_scanning_available">Automatic app-change checks available</string>
+    <string name="package_change_scanning_description">SafeScan can check apps when Android reports an install or update. This is not continuous real-time file protection.</string>
     <string name="local_scans_network_updates">Scans run locally. Updates require network access.</string>
     <string name="app_name">SafeScan</string>
     <string name="device_security_label">Device security</string>
