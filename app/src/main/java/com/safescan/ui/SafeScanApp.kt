@@ -98,6 +98,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class DashboardScanState(
     val running: Boolean = false,
@@ -140,6 +141,8 @@ fun SafeScanApp(
         scanState.message?.takeIf { it.isNotBlank() }?.let { snackbarHostState.showSnackbar(it) }
     }
     var pendingFinding by remember { mutableStateOf<ScanFindingEntity?>(null) }
+    var pendingDeleteScanId by remember { mutableStateOf<String?>(null) }
+    val uiScope = rememberCoroutineScope()
     var historyLimit by rememberSaveable { mutableStateOf(100) }
     val history by historyRepository.observeHistory(historyLimit).collectAsStateWithLifecycle(initialValue = emptyList())
     val totalHistoryCount by historyRepository.observeHistoryCount().collectAsStateWithLifecycle(initialValue = 0)
@@ -189,9 +192,24 @@ fun SafeScanApp(
         when (activeTab) {
             AppTab.HOME -> HomeScreen(innerPadding, scanState, automaticScanWork, permissionAudits, onQuickScan, onCancelScan, onFolderScan = { selectedTab = AppTab.SCAN.name; onFolderScan() }, onIndividualFileScan = { selectedTab = AppTab.SCAN.name; onIndividualFileScan() }, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
             AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan, onUpdateNow = { SignatureUpdateScheduler.updateNow(context); selectedTab = AppTab.SETTINGS.name })
-            AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
+            AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }, onDeleteSession = { pendingDeleteScanId = it }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
+    }
+
+    pendingDeleteScanId?.let { scanId ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteScanId = null },
+            title = { Text(stringResource(R.string.delete_scan_record_title)) },
+            text = { Text(stringResource(R.string.delete_scan_record_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    uiScope.launch { historyRepository.deleteSession(scanId) }
+                    pendingDeleteScanId = null
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteScanId = null }) { Text(stringResource(R.string.cancel)) } }
+        )
     }
 
     pendingFinding?.let { finding ->
@@ -701,7 +719,7 @@ private fun ActionCard(
 }
 
 @Composable
-private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
+private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onDeleteSession: (String) -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
     var selectedSort by rememberSaveable { mutableStateOf("NEWEST") }
@@ -774,10 +792,10 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) {
-                        Icon(
-                            Icons.Default.Sort,
-                            contentDescription = if (selectedSort == "NEWEST") stringResource(R.string.history_sort_oldest) else stringResource(R.string.history_sort_newest)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.Sort, contentDescription = null)
+                            Text(stringResource(if (selectedSort == "NEWEST") R.string.newest_filter else R.string.oldest_filter), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 },
                 shape = RoundedCornerShape(24.dp)
@@ -792,7 +810,9 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                     Triple("ALL", Icons.Default.History, stringResource(R.string.all_filter)),
                     Triple("DETECTIONS", Icons.Default.WarningAmber, stringResource(R.string.threats)),
                     Triple("NEEDS_REVIEW", Icons.Default.ManageSearch, stringResource(R.string.needs_review)),
-                    Triple("CANCELLED", Icons.Default.Cancel, stringResource(R.string.cancelled_filter))
+                    Triple("CANCELLED", Icons.Default.Cancel, stringResource(R.string.cancelled_filter)),
+                    Triple("NO_KNOWN_MATCH", Icons.Default.CheckCircle, stringResource(R.string.no_known_match_filter)),
+                    Triple("NOT_SCANNED", Icons.Default.ManageSearch, stringResource(R.string.not_scanned_filter))
                 ).forEach { (value, icon, label) ->
                     FilterChip(
                         selected = selectedFilter == value,
@@ -959,6 +979,12 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                         Icon(Icons.Default.ChevronRight, contentDescription = "View scan details", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (expandedScanId == entry.session.scanId) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { onDeleteSession(entry.session.scanId) }) {
+                                Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(stringResource(R.string.delete_scan_record))
+                            }
+                        }
                         entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }

@@ -94,6 +94,10 @@
     <string name="continue_to_uninstall">Continue to uninstall</string>
     <string name="delete_file">Delete file</string>
     <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="delete_scan_record">Delete scan record</string>
+    <string name="delete_scan_record_title">Delete this scan record?</string>
+    <string name="delete_scan_record_message">This removes the scan and its saved findings from SafeScan history. This action cannot be undone.</string>
     <string name="database">Database</string>
     <string name="open_action">Open</string>
     <string name="unavailable_action">Unavailable</string>
