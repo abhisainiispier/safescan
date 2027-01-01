@@ -90,6 +90,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.safescan.scanner.detection.ClassifiedSignatureFeedConfig
 import com.safescan.scanner.detection.SignatureUpdateConfig
 import com.safescan.scanner.detection.SignatureUpdateState
 import com.safescan.scanner.detection.SignatureUpdateScheduler
@@ -1231,6 +1232,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     }
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
         SignatureUpdateConfig.SIGNATURE_URL.isNotBlank() &&
+        ClassifiedSignatureFeedConfig.MALICIOUS_URL.isNotBlank() &&
+        ClassifiedSignatureFeedConfig.BENIGN_URL.isNotBlank() &&
         SignatureUpdateConfig.RSA_PUBLIC_KEY_X509_BASE64.isNotBlank()
     LazyColumn(modifier = Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
