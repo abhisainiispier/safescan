@@ -1,5 +1,6 @@
 package com.safescan.ui
 
+import com.safescan.R
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,10 +11,10 @@ class AppTabTest {
     }
 
     @Test
-    fun navigationLabelsAreStable() {
+    fun navigationLabelResourcesAreStable() {
         assertEquals(
-            listOf("Home", "Scan", "History", "Settings"),
-            AppTab.entries.map(AppTab::title)
+            listOf(R.string.home_tab, R.string.scan_tab, R.string.history_tab, R.string.settings_tab),
+            AppTab.entries.map(AppTab::titleRes)
         )
     }
 }
