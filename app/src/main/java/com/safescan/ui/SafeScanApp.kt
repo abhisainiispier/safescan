@@ -105,6 +105,13 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+data class ScanSelectionPreview(
+    val title: String,
+    val itemNames: List<String>,
+    val totalCount: Int,
+    val warnings: List<String> = emptyList()
+)
+
 data class DashboardScanState(
     val running: Boolean = false,
     val title: String = "Ready to scan",
@@ -134,6 +141,9 @@ fun SafeScanApp(
     onCancelScan: () -> Unit,
     onFolderScan: () -> Unit,
     onIndividualFileScan: () -> Unit,
+    selectionPreview: ScanSelectionPreview?,
+    onConfirmSelection: () -> Unit,
+    onDismissSelection: () -> Unit,
     onPermissionAudit: () -> Unit,
     onCancelPermissionAudit: () -> Unit,
     onFindingAction: (ScanFindingEntity) -> Unit
@@ -209,6 +219,36 @@ fun SafeScanApp(
             AppTab.HISTORY -> HistoryScreen(history, historyTotals.itemsChecked, historyTotals.threats, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }, onDeleteSession = { pendingDeleteScanId = it }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
+    }
+
+    selectionPreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = onDismissSelection,
+            title = { Text(preview.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.selection_preview_count, preview.totalCount))
+                    preview.itemNames.take(6).forEach { name ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (preview.totalCount > preview.itemNames.size) {
+                        Text(stringResource(R.string.selection_preview_more, preview.totalCount - preview.itemNames.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    preview.warnings.forEach { warning ->
+                        Text(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = onConfirmSelection) { Text(stringResource(R.string.start_scan)) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissSelection) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 
     pendingDeleteScanId?.let { scanId ->
