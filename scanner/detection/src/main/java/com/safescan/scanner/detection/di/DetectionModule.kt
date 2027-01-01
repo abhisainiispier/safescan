@@ -42,7 +42,7 @@ object DetectionModule {
                         SignatureFreshnessPolicy.Freshness.AGING
                     )
                 val classifiedFreshness = SignatureFreshnessPolicy.evaluate(
-                    classifiedDao.latestGeneratedAt(),
+                    classifiedDao.latestGeneratedAt() ?: 0L,
                     System.currentTimeMillis()
                 )
                 val classifiedReady = classifiedDao.countAll() > 0 &&
