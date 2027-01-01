@@ -1338,11 +1338,13 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            when {\n                                activeUpdate?.state == WorkInfo.State.ENQUEUED || activeClassifiedUpdate?.state == WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued)\n                                activeUpdate?.state == WorkInfo.State.RUNNING || activeClassifiedUpdate?.state == WorkInfo.State.RUNNING -> stringResource(R.string.updating)\n                                else -> stringResource(R.string.update_now)\n                            }\n                            /* old-state mapping removed */\n                            when (activeUpdate?.state) {
-                                WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued)
-                                WorkInfo.State.RUNNING -> stringResource(R.string.updating)
+                            when {
+                                activeUpdate?.state == WorkInfo.State.ENQUEUED || activeClassifiedUpdate?.state == WorkInfo.State.ENQUEUED ->
+                                    stringResource(R.string.update_queued)
+                                activeUpdate?.state == WorkInfo.State.RUNNING || activeClassifiedUpdate?.state == WorkInfo.State.RUNNING ->
+                                    stringResource(R.string.updating)
                                 else -> stringResource(R.string.update_now)
-                            }*/,
+                            },
                             fontWeight = FontWeight.Bold
                         )
                     }
