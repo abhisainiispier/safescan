@@ -40,7 +40,7 @@ The app uses Hilt for dependency injection and WorkManager for scheduled signatu
 
 ## Build and test
 
-The repository's GitHub Actions workflow runs unit tests and assembles a debug APK on pushes and pull requests targeting `develop`.
+The repository's **Android CI** GitHub Actions workflow runs when changes are pushed to `develop` or a pull request targets `develop`. Changes to `README.md` also trigger the APK build and validation jobs. The workflow runs the unit tests, assembles the debug APK and minified release APK, checks the release APK against the 15 MiB size target, and uploads the APKs as downloadable workflow artifacts.
 
 With Android SDK and JDK 17 installed, run:
 
@@ -54,6 +54,15 @@ The debug APK is generated at:
 ```text
 app/build/outputs/apk/debug/
 ```
+
+To download an APK built from the latest `develop` commit:
+
+1. Open **Actions → Android CI** in the GitHub repository.
+2. Open the newest successful run for the `develop` branch.
+3. Download `safescan-release-apk` for the minified release build, or `safescan-debug-apk` for the debug build, from the **Artifacts** section.
+4. Extract the downloaded artifact ZIP to get the `.apk` file.
+
+APK artifacts are retained by GitHub Actions for 14 days.
 
 ## Signature feed configuration
 
