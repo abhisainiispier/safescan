@@ -19,7 +19,6 @@ import androidx.work.WorkManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safescan.core.database.repository.ScanHistoryRepository
 import com.safescan.scanner.permissions.AppPermissionAudit
-import com.safescan.scanner.permissions.PermissionAuditEngine
 import com.safescan.scanner.scan.InstalledAppSource
 import com.safescan.scanner.scan.SafDocumentTreeWalker
 import com.safescan.scanner.scan.SavedDocumentSelectionPolicy
@@ -35,13 +34,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
@@ -50,13 +45,12 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var installedAppSource: InstalledAppSource
     @Inject lateinit var threatActionHandler: ThreatActionHandler
     @Inject lateinit var documentTreeWalker: SafDocumentTreeWalker
-    @Inject lateinit var permissionAuditEngine: PermissionAuditEngine
+    @Inject lateinit var permissionAuditController: PermissionAuditController
 
     private val mutableScanState = MutableStateFlow(DashboardScanState())
     private val mutableAudits = MutableStateFlow<List<AppPermissionAudit>>(emptyList())
     private val scanState = mutableScanState.asStateFlow()
     private val audits = mutableAudits.asStateFlow()
-    private var permissionAuditJob: Job? = null
     private var folderListingJob: Job? = null
 
     private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
@@ -98,6 +92,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         observeUserScanWork()
+        observePermissionAudit()
 
         setContent {
             val currentScan = scanState.collectAsStateWithLifecycle().value
@@ -447,13 +442,47 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun observePermissionAudit() {
+        lifecycleScope.launch {
+            permissionAuditController.state.collect { snapshot ->
+                mutableAudits.value = snapshot.audits
+                mutableScanState.value = mutableScanState.value.copy(
+                    auditRunning = snapshot.running,
+                    auditCompleted = snapshot.completed,
+                    auditTotal = snapshot.total,
+                    message = when (snapshot.status) {
+                        PermissionAuditStatus.PREPARING -> getString(R.string.preparing_permission_audit)
+                        PermissionAuditStatus.REVIEWING -> if (snapshot.total == 0) {
+                            getString(R.string.no_visible_apps_permission_audit)
+                        } else {
+                            getString(R.string.reviewing_app_permissions)
+                        }
+                        PermissionAuditStatus.COMPLETED -> getString(
+                            R.string.permission_audit_completed,
+                            snapshot.completed,
+                            snapshot.total
+                        )
+                        PermissionAuditStatus.CANCELLED -> getString(
+                            R.string.permission_audit_cancelled,
+                            snapshot.audits.size
+                        )
+                        PermissionAuditStatus.FAILED -> getString(
+                            R.string.permission_audit_failed,
+                            snapshot.error ?: getString(R.string.unexpected_scan_error)
+                        )
+                        PermissionAuditStatus.IDLE -> mutableScanState.value.message
+                    }
+                )
+            }
+        }
+    }
+
     private suspend fun stopPermissionAudit() {
-        permissionAuditJob?.cancelAndJoin()
-        permissionAuditJob = null
+        permissionAuditController.stopAndJoin()
     }
 
     private fun cancelPermissionAudit() {
-        permissionAuditJob?.cancel()
+        permissionAuditController.cancel()
     }
 
     private fun startPermissionAudit() {
@@ -463,60 +492,6 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        if (permissionAuditJob?.isCompleted == false) return
-        permissionAuditJob = lifecycleScope.launch {
-            val runningJob = currentCoroutineContext()[Job]
-            mutableScanState.value = mutableScanState.value.copy(
-                auditRunning = true,
-                auditCompleted = 0,
-                auditTotal = 0,
-                message = getString(R.string.preparing_permission_audit)
-            )
-            val completedAudits = mutableListOf<AppPermissionAudit>()
-            try {
-                mutableAudits.value = emptyList()
-                withContext(Dispatchers.IO) {
-                    val apps = installedAppSource.getInstalledApps()
-                    mutableScanState.value = mutableScanState.value.copy(
-                        auditTotal = apps.size,
-                        message = if (apps.isEmpty()) getString(R.string.no_visible_apps_permission_audit) else getString(R.string.reviewing_app_permissions)
-                    )
-                    val coroutineContext = currentCoroutineContext()
-                    for ((index, app) in apps.withIndex()) {
-                        coroutineContext.ensureActive()
-                        try {
-                            completedAudits += permissionAuditEngine.audit(app.packageName, app.displayName)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            // One package disappearing or rejecting inspection must not abort the full audit.
-                        } finally {
-                            mutableScanState.value = mutableScanState.value.copy(auditCompleted = index + 1)
-                        }
-                    }
-                }
-                mutableAudits.value = completedAudits.toList()
-                mutableScanState.value = mutableScanState.value.copy(
-                    auditRunning = false,
-                    message = getString(R.string.permission_audit_completed, mutableScanState.value.auditCompleted, mutableScanState.value.auditTotal)
-                )
-            } catch (cancelled: CancellationException) {
-                mutableAudits.value = completedAudits.toList()
-                mutableScanState.value = mutableScanState.value.copy(
-                    auditRunning = false,
-                    message = getString(R.string.permission_audit_cancelled, completedAudits.size)
-                )
-                throw cancelled
-            } catch (error: Exception) {
-                mutableScanState.value = mutableScanState.value.copy(
-                    auditRunning = false,
-                    message = getString(R.string.permission_audit_failed, error.message ?: getString(R.string.unexpected_scan_error))
-                )
-            } finally {
-                if (permissionAuditJob === runningJob) {
-                    permissionAuditJob = null
-                }
-            }
-        }
+        permissionAuditController.start()
     }
 }
