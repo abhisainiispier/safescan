@@ -10,8 +10,15 @@ class SignatureUpdateState(context: Context) {
     val lastGeneratedAt: Long get() = preferences.getLong(KEY_GENERATED, 0L)
     val lastSuccessfulAt: Long get() = preferences.getLong(KEY_SUCCESS, 0L)
 
-    fun recordSuccess(version: Long, generatedAt: Long, now: Long) {
-        check(version > lastVersion) { "Feed version must increase." }
+    fun recordSuccess(
+        version: Long,
+        generatedAt: Long,
+        now: Long,
+        allowSameVersionRepair: Boolean = false
+    ) {
+        check(version > lastVersion || (allowSameVersionRepair && version == lastVersion)) {
+            "Feed version must increase unless repairing the installed source."
+        }
         check(generatedAt >= lastGeneratedAt) { "Feed generation time cannot move backwards." }
         check(preferences.edit()
             .putLong(KEY_VERSION, version)

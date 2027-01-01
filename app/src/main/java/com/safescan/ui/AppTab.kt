@@ -1,8 +1,10 @@
 package com.safescan.ui
 
-enum class AppTab(val title: String, val symbol: String) {
-    HOME("Home", "⌂"),
-    SCAN("Scan", "◉"),
-    HISTORY("History", "◷"),
-    SETTINGS("Settings", "⚙")
+import com.safescan.R
+
+enum class AppTab(val titleRes: Int) {
+    HOME(R.string.home_tab),
+    SCAN(R.string.scan_tab),
+    HISTORY(R.string.history_tab),
+    SETTINGS(R.string.settings_tab)
 }

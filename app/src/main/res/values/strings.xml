@@ -33,6 +33,8 @@
     <string name="protection_info">Protection info</string>
     <string name="realtime_protection_inactive">Real-time protection inactive</string>
     <string name="on_demand_scans_only">On-demand scans only</string>
+    <string name="package_change_scanning_available">Automatic app-change checks available</string>
+    <string name="package_change_scanning_description">SafeScan can check apps when Android reports an install or update. This is not continuous real-time file protection.</string>
     <string name="local_scans_network_updates">Scans run locally. Updates require network access.</string>
     <string name="app_name">SafeScan</string>
     <string name="device_security_label">Device security</string>
@@ -60,9 +62,12 @@
     <string name="all_filter">All</string>
     <string name="granted_filter">Granted</string>
     <string name="high_risk">High risk</string>
+    <string name="medium_risk">Medium risk</string>
     <string name="risk_counts">%1$d high · %2$d medium</string>
     <string name="permission_granted_risk">%1$s · %2$s risk</string>
     <string name="not_granted">Not granted</string>
+    <string name="show_all_permissions">%1$d permissions — show all</string>
+    <string name="show_fewer_permissions">Show fewer permissions</string>
     <string name="more_flagged_permissions">%1$d more flagged permissions</string>
     <string name="show_fewer_apps">Show fewer apps</string>
     <string name="show_all_flagged_apps">Show all %1$d flagged apps</string>
@@ -92,6 +97,10 @@
     <string name="continue_to_uninstall">Continue to uninstall</string>
     <string name="delete_file">Delete file</string>
     <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="delete_scan_record">Delete scan record</string>
+    <string name="delete_scan_record_title">Delete this scan record?</string>
+    <string name="delete_scan_record_message">This removes the scan and its saved findings from SafeScan history. This action cannot be undone.</string>
     <string name="database">Database</string>
     <string name="open_action">Open</string>
     <string name="unavailable_action">Unavailable</string>
@@ -231,4 +240,18 @@
     <string name="app_uninstall_pending">Waiting for Android to confirm the uninstall. The finding will remain open until the app is gone.</string>
     <string name="app_uninstall_confirmed">App removal confirmed. Finding resolved.</string>
     <string name="app_uninstall_not_confirmed">App is still installed or removal could not be verified. You can try again.</string>
+    <string name="installed_apks">Installed\nAPKs</string>
+    <string name="selected_files">Selected\nfiles</string>
+    <string name="app_permissions">App\npermissions</string>
+    <string name="signature_hashes">Signature\nhashes</string>
+    <string name="scan_in_progress_duration">In progress</string>
+
+    <string name="home_tab">Home</string>
+    <string name="scan_tab">Scan</string>
+    <string name="history_tab">History</string>
+    <string name="settings_tab">Settings</string>
+    <string name="copy_sha256">Copy SHA-256 hash</string>
+    <string name="view_details_accessibility">View scan details</string>
+    <string name="configured_status">Configured</string>
+    <string name="unavailable_status">Unavailable</string>
 </resources>

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Refresh
@@ -77,10 +78,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
@@ -98,6 +102,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class DashboardScanState(
     val running: Boolean = false,
@@ -136,7 +141,12 @@ fun SafeScanApp(
     val activeTab = AppTab.valueOf(selectedTab)
     BackHandler(enabled = activeTab != AppTab.HOME) { selectedTab = AppTab.HOME.name }
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(scanState.message) {
+        scanState.message?.takeIf { it.isNotBlank() }?.let { snackbarHostState.showSnackbar(it) }
+    }
     var pendingFinding by remember { mutableStateOf<ScanFindingEntity?>(null) }
+    var pendingDeleteScanId by remember { mutableStateOf<String?>(null) }
+    val uiScope = rememberCoroutineScope()
     var historyLimit by rememberSaveable { mutableStateOf(100) }
     val history by historyRepository.observeHistory(historyLimit).collectAsStateWithLifecycle(initialValue = emptyList())
     val totalHistoryCount by historyRepository.observeHistoryCount().collectAsStateWithLifecycle(initialValue = 0)
@@ -176,8 +186,8 @@ fun SafeScanApp(
                     NavigationBarItem(
                         selected = activeTab == tab,
                         onClick = { selectedTab = tab.name },
-                        icon = { Icon(icon, contentDescription = tab.title) },
-                        label = { Text(tab.title) }
+                        icon = { Icon(icon, contentDescription = stringResource(tab.titleRes)) },
+                        label = { Text(stringResource(tab.titleRes)) }
                     )
                 }
             }
@@ -186,9 +196,24 @@ fun SafeScanApp(
         when (activeTab) {
             AppTab.HOME -> HomeScreen(innerPadding, scanState, automaticScanWork, permissionAudits, onQuickScan, onCancelScan, onFolderScan = { selectedTab = AppTab.SCAN.name; onFolderScan() }, onIndividualFileScan = { selectedTab = AppTab.SCAN.name; onIndividualFileScan() }, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
             AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan, onUpdateNow = { SignatureUpdateScheduler.updateNow(context); selectedTab = AppTab.SETTINGS.name })
-            AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }) { pendingFinding = it }
+            AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }, onDeleteSession = { pendingDeleteScanId = it }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
+    }
+
+    pendingDeleteScanId?.let { scanId ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteScanId = null },
+            title = { Text(stringResource(R.string.delete_scan_record_title)) },
+            text = { Text(stringResource(R.string.delete_scan_record_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    uiScope.launch { historyRepository.deleteSession(scanId) }
+                    pendingDeleteScanId = null
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteScanId = null }) { Text(stringResource(R.string.cancel)) } }
+        )
     }
 
     pendingFinding?.let { finding ->
@@ -228,7 +253,7 @@ private fun SmartScanScreen(
     ) {
         Text(stringResource(R.string.quick_scan), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            if (scanState.running && scanState.title.contains("Quick", ignoreCase = true)) stringResource(R.string.checking_installed_apps_for_threats) else if (scanState.running) scanState.title else stringResource(R.string.scan_installed_apps),
+            if (scanState.running) scanState.title else stringResource(R.string.scan_installed_apps),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Surface(
@@ -243,13 +268,22 @@ private fun SmartScanScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(modifier = Modifier.size(190.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        progress = { animatedProgress },
-                        modifier = Modifier.fillMaxSize(),
-                        strokeWidth = 9.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    if (scanState.running && scanState.total <= 0) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.fillMaxSize(),
+                            strokeWidth = 9.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier.fillMaxSize(),
+                            strokeWidth = 9.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(
                             imageVector = when {
@@ -326,7 +360,7 @@ private fun SmartScanScreen(
                     Text(stringResource(R.string.scan_blocked_definitions_message), style = MaterialTheme.typography.bodySmall)
                     Button(onClick = onUpdateNow, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
-                        Text("  " + stringResource(R.string.update_now))
+                        Text(stringResource(R.string.update_now))
                     }
                 }
             }
@@ -362,6 +396,7 @@ private fun HomeScreen(
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     var permissionFilter by rememberSaveable { mutableStateOf("ALL") }
     var showAllFlaggedApps by rememberSaveable { mutableStateOf(false) }
+    var expandedPermissionFindings by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val dashboardProgress by animateFloatAsState(
         targetValue = scanState.progress,
         animationSpec = tween(durationMillis = 420),
@@ -403,7 +438,11 @@ private fun HomeScreen(
                         }
                     }
                     if (scanState.running) {
-                        LinearProgressIndicator(progress = { dashboardProgress }, modifier = Modifier.fillMaxWidth())
+                        if (scanState.total > 0) {
+                            LinearProgressIndicator(progress = { dashboardProgress }, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.progress_checked, scanState.completed, scanState.total), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = onCancelScan) { Text(stringResource(R.string.cancel)) }
@@ -541,7 +580,7 @@ private fun HomeScreen(
         item {
             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f))) {
                 Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(stringResource(R.string.permission_audit), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         TextButton(onClick = onPermissionAudit, enabled = !scanState.running && !scanState.auditRunning) { Text(stringResource(if (scanState.auditRunning) R.string.running else R.string.run_audit)) }
@@ -566,12 +605,14 @@ private fun HomeScreen(
                                 FilterChip(selected = permissionFilter == "ALL", onClick = { permissionFilter = "ALL" }, label = { Text(stringResource(R.string.all_filter)) })
                                 FilterChip(selected = permissionFilter == "GRANTED", onClick = { permissionFilter = "GRANTED" }, label = { Text(stringResource(R.string.granted_filter)) })
                                 FilterChip(selected = permissionFilter == "HIGH", onClick = { permissionFilter = "HIGH" }, label = { Text(stringResource(R.string.high_risk)) })
+                                FilterChip(selected = permissionFilter == "MEDIUM", onClick = { permissionFilter = "MEDIUM" }, label = { Text(stringResource(R.string.medium_risk)) })
                             }
                             val visibleAudits = appsWithFindings.mapNotNull { audit ->
                                 val filtered = audit.findings.filter { finding ->
                                     when (permissionFilter) {
                                         "GRANTED" -> finding.granted
                                         "HIGH" -> finding.risk.name == "HIGH"
+                                        "MEDIUM" -> finding.risk.name == "MEDIUM"
                                         else -> true
                                     }
                                 }
@@ -592,7 +633,9 @@ private fun HomeScreen(
                                             Text(audit.appName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                             Text(stringResource(R.string.risk_counts, audit.highRiskCount, audit.mediumRiskCount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        audit.findings.sortedBy { if (it.risk.name == "HIGH") 0 else 1 }.take(8).forEach { finding ->
+                                        val sortedFindings = audit.findings.sortedBy { if (it.risk.name == "HIGH") 0 else 1 }
+                                        val findingsExpanded = audit.packageName in expandedPermissionFindings
+                                        sortedFindings.take(if (findingsExpanded) sortedFindings.size else 8).forEach { finding ->
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.Top,
@@ -615,8 +658,22 @@ private fun HomeScreen(
                                                 }
                                             }
                                         }
-                                        if (audit.findings.size > 8) {
-                                            Text(stringResource(R.string.more_flagged_permissions, audit.findings.size - 8), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (sortedFindings.size > 8) {
+                                            TextButton(
+                                                onClick = {
+                                                    expandedPermissionFindings = if (findingsExpanded) {
+                                                        expandedPermissionFindings - audit.packageName
+                                                    } else {
+                                                        expandedPermissionFindings + audit.packageName
+                                                    }
+                                                },
+                                                modifier = Modifier.align(Alignment.Start)
+                                            ) {
+                                                Text(
+                                                    if (findingsExpanded) stringResource(R.string.show_fewer_permissions)
+                                                    else stringResource(R.string.show_all_permissions, sortedFindings.size)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -685,7 +742,8 @@ private fun ActionCard(
 }
 
 @Composable
-private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
+private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onDeleteSession: (String) -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
+    val clipboardManager = LocalClipboardManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
     var selectedSort by rememberSaveable { mutableStateOf("NEWEST") }
@@ -730,8 +788,6 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         history.flatMap { entry -> entry.findings.map { finding -> finding.riskLevel } }
     )
     val detectionTotal = verdictSummary.confirmedThreats
-    val noKnownMatchTotal = verdictSummary.noKnownMatch
-    val notScannedTotal = verdictSummary.notScanned
     val reviewTotal = history.count { entry ->
         !entry.session.errorMessage.isNullOrBlank() ||
             entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
@@ -758,10 +814,10 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 leadingIcon = { Icon(Icons.Default.ManageSearch, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { selectedSort = if (selectedSort == "NEWEST") "OLDEST" else "NEWEST" }) {
-                        Icon(
-                            Icons.Default.Sort,
-                            contentDescription = if (selectedSort == "NEWEST") stringResource(R.string.history_sort_oldest) else stringResource(R.string.history_sort_newest)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.Sort, contentDescription = null)
+                            Text(stringResource(if (selectedSort == "NEWEST") R.string.newest_filter else R.string.oldest_filter), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 },
                 shape = RoundedCornerShape(24.dp)
@@ -776,7 +832,9 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                     Triple("ALL", Icons.Default.History, stringResource(R.string.all_filter)),
                     Triple("DETECTIONS", Icons.Default.WarningAmber, stringResource(R.string.threats)),
                     Triple("NEEDS_REVIEW", Icons.Default.ManageSearch, stringResource(R.string.needs_review)),
-                    Triple("CANCELLED", Icons.Default.Cancel, stringResource(R.string.cancelled_filter))
+                    Triple("CANCELLED", Icons.Default.Cancel, stringResource(R.string.cancelled_filter)),
+                    Triple("NO_KNOWN_MATCH", Icons.Default.CheckCircle, stringResource(R.string.no_known_match_filter)),
+                    Triple("NOT_SCANNED", Icons.Default.ManageSearch, stringResource(R.string.not_scanned_filter))
                 ).forEach { (value, icon, label) ->
                     FilterChip(
                         selected = selectedFilter == value,
@@ -884,11 +942,18 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
                 border = androidx.compose.foundation.BorderStroke(1.dp, (if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = 0.55f))
             ) {
+                val isExpanded = expandedScanId == entry.session.scanId
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (isExpanded) 90f else 0f,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "history-chevron"
+                )
                 Column(
                     Modifier.fillMaxWidth()
+                        .animateContentSize()
                         .background(Brush.linearGradient(
                             if (needsAttention) listOf(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.62f), MaterialTheme.colorScheme.surface)
-                            else listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f))
+                            else listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f))
                         ))
                         .padding(15.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -940,9 +1005,15 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                             Text(stringResource(R.string.scan_items_and_threats, entry.session.scannedItemCount, entry.session.detectionCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             StatusTag(entry.session.status)
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = "View scan details", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.ChevronRight, contentDescription = stringResource(if (isExpanded) R.string.hide_details else R.string.view_details_accessibility), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.rotate(chevronRotation))
                     }
-                    if (expandedScanId == entry.session.scanId) {
+                    if (isExpanded) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { onDeleteSession(entry.session.scanId) }) {
+                                Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(stringResource(R.string.delete_scan_record))
+                            }
+                        }
                         entry.session.errorMessage?.takeIf { it.isNotBlank() }?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
@@ -990,11 +1061,24 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                         )
                                     }
                                     finding.sha256?.takeIf { it.isNotBlank() }?.let { hash ->
-                                        Text(
-                                            "SHA-256: $hash",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                "SHA-256: $hash",
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            IconButton(
+                                                onClick = { clipboardManager.setText(AnnotatedString(hash)) },
+                                                modifier = Modifier.size(36.dp)
+                                            ) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.copy_sha256), modifier = Modifier.size(17.dp))
+                                            }
+                                        }
                                     }
                                     if (finding.riskLevel == "MALICIOUS" && finding.actionTaken !in setOf("APP_UNINSTALLED", "FILE_DELETED")) {
                                         OutlinedButton(onClick = { onFindingAction(finding) }) {
@@ -1027,12 +1111,17 @@ private fun HistoryMetric(label: String, value: String, modifier: Modifier = Mod
 @Composable
 private fun StatusTag(value: String) {
     val normalized = value.uppercase()
-    val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED")
+    val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED", "UNAVAILABLE", "RUNNING")
     val container = if (attention) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (attention) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    val displayValue = when (normalized) {
+        "CONFIGURED" -> stringResource(R.string.configured_status)
+        "UNAVAILABLE" -> stringResource(R.string.unavailable_status)
+        else -> normalized.replace('_', ' ')
+    }
     Surface(shape = RoundedCornerShape(50), color = container) {
         Text(
-            normalized.replace('_', ' '),
+            displayValue,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             color = content,
             style = MaterialTheme.typography.labelSmall,
@@ -1169,11 +1258,12 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
                         Text(
                             when (activeUpdate?.state) {
-                                WorkInfo.State.ENQUEUED -> "  " + stringResource(R.string.update_queued)
-                                WorkInfo.State.RUNNING -> "  " + stringResource(R.string.updating)
-                                else -> "  " + stringResource(R.string.update_now)
+                                WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued)
+                                WorkInfo.State.RUNNING -> stringResource(R.string.updating)
+                                else -> stringResource(R.string.update_now)
                             },
                             fontWeight = FontWeight.Bold
                         )
@@ -1192,12 +1282,12 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(stringResource(R.string.what_safescan_checks), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsFeature(Icons.Default.Apps, "Installed\nAPKs", Modifier.weight(1f))
-                        SettingsFeature(Icons.Default.FolderOpen, "Selected\nfiles", Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.Apps, stringResource(R.string.installed_apks), Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.FolderOpen, stringResource(R.string.selected_files), Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingsFeature(Icons.Default.Security, "App\npermissions", Modifier.weight(1f))
-                        SettingsFeature(Icons.Default.SystemSecurityUpdate, "Signature\nhashes", Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.Security, stringResource(R.string.app_permissions), Modifier.weight(1f))
+                        SettingsFeature(Icons.Default.SystemSecurityUpdate, stringResource(R.string.signature_hashes), Modifier.weight(1f))
                     }
                 }
             }
@@ -1213,8 +1303,8 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(stringResource(R.string.realtime_protection_inactive), fontWeight = FontWeight.Medium)
-                            Text(stringResource(R.string.on_demand_scans_only), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.package_change_scanning_available), fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.package_change_scanning_description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Text(stringResource(R.string.local_scans_network_updates), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1231,27 +1321,12 @@ private fun SettingsFeature(icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
 }
 
-@Composable
-private fun scanStatusDescription(status: String, detections: Int, scannedItems: Int): String =
-    when (status.uppercase()) {
-        "RUNNING" -> stringResource(R.string.scan_still_in_progress)
-        "COMPLETED" -> if (detections > 0) {
-            stringResource(R.string.known_threat_matches_found, detections)
-        } else {
-            stringResource(R.string.no_signature_matches_count, scannedItems)
-        }
-        "COMPLETED_WITH_ERRORS" -> stringResource(R.string.scan_finished_with_errors)
-        "CANCELLED" -> stringResource(R.string.scan_was_cancelled)
-        "FAILED", "ERROR" -> stringResource(R.string.scan_did_not_finish)
-        "NOT_SCANNED" -> stringResource(R.string.some_items_not_scanned)
-        else -> stringResource(R.string.scan_status_format, status.replace('_', ' ').lowercase())
-    }
-
 private fun formatTimestamp(epochMillis: Long): String =
     DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
 
+@Composable
 private fun formatScanDuration(startedAt: Long, completedAt: Long?): String {
-    if (completedAt == null) return "In progress"
+    if (completedAt == null) return stringResource(R.string.scan_in_progress_duration)
     val elapsedSeconds = ((completedAt - startedAt).coerceAtLeast(0L)) / 1_000L
     val minutes = elapsedSeconds / 60
     val seconds = elapsedSeconds % 60

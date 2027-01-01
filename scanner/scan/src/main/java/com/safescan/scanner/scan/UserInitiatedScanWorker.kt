@@ -118,7 +118,8 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                 .putInt(KEY_ERRORS, errors)
                 .build()
         )
-        setForeground(foregroundInfo("Checked $completed of $total items"))
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIFICATION_ID, buildNotification("Checked $completed of $total items"))
     }
 
     private fun foregroundInfo(message: String): ForegroundInfo {
@@ -128,18 +129,20 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                 NotificationChannel(CHANNEL_ID, "SafeScan protection", NotificationManager.IMPORTANCE_LOW)
             )
         }
-        val notification: Notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+        val type = if (Build.VERSION.SDK_INT >= 34) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else 0
+        return ForegroundInfo(NOTIFICATION_ID, buildNotification(message), type)
+    }
+
+    private fun buildNotification(message: String): Notification =
+        NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle("SafeScan scan in progress")
             .setContentText(message)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
-        val type = if (Build.VERSION.SDK_INT >= 34) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        } else 0
-        return ForegroundInfo(NOTIFICATION_ID, notification, type)
-    }
 
     private fun failure(message: String): Result = Result.failure(
         Data.Builder().putString(KEY_ERROR, message).build()
