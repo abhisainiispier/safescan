@@ -10,7 +10,7 @@ object InstalledAppReconciliationScheduler {
     fun schedule(context: Context) {
         val request = PeriodicWorkRequestBuilder<InstalledAppReconciliationWorker>(
             12, TimeUnit.HOURS
-        ).addTag(InstalledAppScanWorker.TAG).build()
+        ).addTag(InstalledAppReconciliationWorker.TAG).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             InstalledAppReconciliationWorker.UNIQUE_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,

@@ -100,11 +100,12 @@ class InstalledAppReconciliationWorker @AssistedInject constructor(
         const val KEY_DETECTIONS = "reconciled_detections"
         const val KEY_ERRORS = "reconciled_errors"
         const val UNIQUE_WORK_NAME = "safescan-installed-app-reconciliation"
+        const val TAG = "installed-app-reconciliation"
         private const val PREFERENCES = "safescan_package_reconciliation"
         private const val PREFIX = "last_update:"
     }
 }
- 
+
 internal object InstalledAppReconciliationRetryPolicy {
     private const val MAX_RETRIES = 5
 
