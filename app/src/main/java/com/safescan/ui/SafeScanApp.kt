@@ -199,7 +199,7 @@ fun SafeScanApp(
         when (activeTab) {
             AppTab.HOME -> HomeScreen(innerPadding, scanState, automaticScanWork, permissionAudits, onQuickScan, onCancelScan, onFolderScan = { selectedTab = AppTab.SCAN.name; onFolderScan() }, onIndividualFileScan = { selectedTab = AppTab.SCAN.name; onIndividualFileScan() }, onPermissionAudit, onCancelPermissionAudit, onOpenSettings = { selectedTab = AppTab.SETTINGS.name }, onOpenHistory = { selectedTab = AppTab.HISTORY.name })
             AppTab.SCAN -> SmartScanScreen(innerPadding, scanState, onQuickScan, onCancelScan, onUpdateNow = { SignatureUpdateScheduler.updateNow(context); selectedTab = AppTab.SETTINGS.name })
-            AppTab.HISTORY -> HistoryScreen(history, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }, onDeleteSession = { pendingDeleteScanId = it }) { pendingFinding = it }
+            AppTab.HISTORY -> HistoryScreen(history, historyTotals.itemsChecked, historyTotals.threats, totalHistoryCount, innerPadding, onLoadOlder = { historyLimit += 100 }, onDeleteSession = { pendingDeleteScanId = it }) { pendingFinding = it }
             AppTab.SETTINGS -> SignatureSettingsScreen(innerPadding)
         }
     }
@@ -745,7 +745,7 @@ private fun ActionCard(
 }
 
 @Composable
-private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onDeleteSession: (String) -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
+private fun HistoryScreen(history: List<ScanHistoryEntry>, checkedTotal: Int, detectionTotal: Int, totalHistoryCount: Int, contentPadding: PaddingValues, onLoadOlder: () -> Unit, onDeleteSession: (String) -> Unit, onFindingAction: (ScanFindingEntity) -> Unit) {
     val clipboardManager = LocalClipboardManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("ALL") }
@@ -786,9 +786,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                 entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "CANCELLED", "FAILED", "ERROR")
         }
     )
-    val checkedTotal = historyTotals.itemsChecked
-    val detectionTotal = historyTotals.threats
-    val reviewTotal = history.count { entry ->
+     val reviewTotal = history.count { entry ->
         !entry.session.errorMessage.isNullOrBlank() ||
             entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
             entry.session.status.uppercase() in setOf("COMPLETED_WITH_ERRORS", "CANCELLED", "FAILED", "ERROR")

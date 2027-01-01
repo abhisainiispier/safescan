@@ -337,6 +337,7 @@ class ScanCoordinatorCancellationTest {
         override fun observeRecent(limit: Int): Flow<List<ScanSessionEntity>> = emptyFlow()
         override suspend fun deleteById(scanId: String) = Unit
         override suspend fun deleteOlderThan(cutoffEpochMillis: Long): Int = 0
+        override fun observeHistoryTotals(): Flow<ScanHistoryTotals> = emptyFlow()
         override fun observeCount(): Flow<Int> = emptyFlow()
     }
 

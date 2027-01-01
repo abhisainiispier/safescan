@@ -213,12 +213,17 @@ class MainActivity : ComponentActivity() {
         val request = OneTimeWorkRequestBuilder<UserInitiatedScanWorker>()
             .setInputData(input)
             .addTag(UserInitiatedScanWorker.TAG)
+            .addTag("$SCAN_REQUEST_TAG_PREFIX$requestId")
             .build()
         WorkManager.getInstance(applicationContext).enqueueUniqueWork(
             UserInitiatedScanWorker.UNIQUE_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             request
         )
+    }
+
+    private companion object {
+        const val SCAN_REQUEST_TAG_PREFIX = "safescan-user-request:"
     }
 
     private fun observeUserScanWork() {
@@ -228,7 +233,8 @@ class MainActivity : ComponentActivity() {
                 .collect { workInfos ->
                     val work = workInfos.firstOrNull { !it.state.isFinished } ?: workInfos.firstOrNull() ?: return@collect
                     if (!work.state.isFinished) {
-                        activeScanRequestId = work.inputData.getString(UserInitiatedScanWorker.KEY_REQUEST_ID)
+                        activeScanRequestId = work.tags.firstOrNull { it.startsWith(SCAN_REQUEST_TAG_PREFIX) }
+                            ?.removePrefix(SCAN_REQUEST_TAG_PREFIX)
                     }
                     when (work.state) {
                         WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
