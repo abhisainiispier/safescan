@@ -20,10 +20,19 @@ object SignatureUpdateScheduler {
         val request = OneTimeWorkRequestBuilder<SignatureUpdateWorker>()
             .setConstraints(constraints)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        val manager = WorkManager.getInstance(context)
+        manager.enqueueUniqueWork(
             "safescan-signature-update-now",
             ExistingWorkPolicy.KEEP,
             request
+        )
+        val classifiedRequest = OneTimeWorkRequestBuilder<ClassifiedSignatureUpdateWorker>()
+            .setConstraints(constraints)
+            .build()
+        manager.enqueueUniqueWork(
+            "safescan-classified-signature-update-now",
+            ExistingWorkPolicy.KEEP,
+            classifiedRequest
         )
     }
 
@@ -34,10 +43,19 @@ object SignatureUpdateScheduler {
         val request = PeriodicWorkRequestBuilder<SignatureUpdateWorker>(24, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        val manager = WorkManager.getInstance(context)
+        manager.enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
             request
+        )
+        val classifiedRequest = PeriodicWorkRequestBuilder<ClassifiedSignatureUpdateWorker>(24, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .build()
+        manager.enqueueUniquePeriodicWork(
+            "safescan-classified-signature-update",
+            ExistingPeriodicWorkPolicy.KEEP,
+            classifiedRequest
         )
     }
 }
