@@ -3,7 +3,6 @@ package com.safescan
 import com.safescan.scanner.permissions.AppPermissionAudit
 import com.safescan.scanner.permissions.PermissionAuditEngine
 import com.safescan.scanner.scan.InstalledAppSource
-import dagger.hilt.android.scopes.SingletonScoped
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
