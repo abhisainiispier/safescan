@@ -956,7 +956,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    if (finding.riskLevel == "MALICIOUS" && finding.actionTaken == null) {
+                                    if (finding.riskLevel == "MALICIOUS" && finding.actionTaken !in setOf("APP_UNINSTALLED", "FILE_DELETED")) {
                                         OutlinedButton(onClick = { onFindingAction(finding) }) {
                                             Text(stringResource(if (finding.packageName != null) R.string.review_uninstall else R.string.review_file_deletion))
                                         }

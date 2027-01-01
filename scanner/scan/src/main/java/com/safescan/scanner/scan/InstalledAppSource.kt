@@ -48,6 +48,22 @@ class InstalledAppSource @Inject constructor(
         return toInstalledApk(info)
     }
 
+    @Suppress("DEPRECATION")
+    fun getInstalledAppLastUpdateTime(packageName: String): Long? {
+        if (packageName.isBlank() || packageName == context.packageName) return null
+        val manager = context.packageManager
+        return try {
+            val info = if (Build.VERSION.SDK_INT >= 33) {
+                manager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                manager.getPackageInfo(packageName, 0)
+            }
+            info.lastUpdateTime
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+    }
+
     private fun toInstalledApk(info: ApplicationInfo): InstalledApk {
         val paths = buildList {
             info.sourceDir?.takeIf(String::isNotBlank)?.let(::add)
