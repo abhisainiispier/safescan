@@ -1287,7 +1287,7 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                     Text(stringResource(if (configured) R.string.automatic_updates_daily else R.string.signed_feed_not_configured), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     updateStatus?.let { status ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (activeUpdate?.state == WorkInfo.State.RUNNING) {
+                            if (anyActiveUpdate) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             } else {
                                 Icon(
