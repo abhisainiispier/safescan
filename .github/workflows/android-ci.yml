@@ -184,14 +184,15 @@ jobs:
           done
           python - <<'PY'
           import base64
+          import os
           import re
           from pathlib import Path
 
           source = Path("scanner/detection/src/main/java/com/safescan/scanner/detection/SignatureUpdateConfig.kt").read_text()
-          match = re.search(r'RSA_PUBLIC_KEY_X509_BASE64\\s*=\\s*"([A-Za-z0-9+/=]+)"', source)
+          match = re.search(r'RSA_PUBLIC_KEY_X509_BASE64\s*=\s*"([A-Za-z0-9+/=]+)"', source)
           if not match:
               raise SystemExit("Could not extract the app-pinned RSA public key")
-          Path("$RUNNER_TEMP/classified-feed-key-check/app-public.der").write_bytes(base64.b64decode(match.group(1)))
+          (Path(os.environ["RUNNER_TEMP"]) / "classified-feed-key-check" / "app-public.der").write_bytes(base64.b64decode(match.group(1)))
           PY
           openssl pkey -pubin -inform DER -in "$work/app-public.der" -out "$work/app-public.pem"
           for feed in research-malicious-signatures research-benign-signatures; do
