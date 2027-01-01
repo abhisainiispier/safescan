@@ -92,12 +92,8 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                     .build()
             )
         } catch (cancelled: CancellationException) {
-            // Explicit user cancellation is marked before WorkManager is cancelled.
-            // Platform stops have no marker, so their request remains resumable.
-            inputData.getString(KEY_REQUEST_ID)?.let { requestId ->
-                val store = ScanRequestStore(applicationContext)
-                if (store.wasUserCancelled(requestId)) store.delete(requestId)
-            }
+            // Platform stops must retain the request for WorkManager rescheduling.
+            // Explicit user cancellation deletes it in the UI before cancelling work.
             throw cancelled
         } catch (error: DefinitionsUnavailableException) {
             inputData.getString(KEY_REQUEST_ID)?.let { ScanRequestStore(applicationContext).delete(it) }

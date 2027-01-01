@@ -422,7 +422,9 @@ class MainActivity : ComponentActivity() {
             message = getString(R.string.saving_scan_history)
         )
         activeScanRequestId?.let { requestId ->
-            ScanRequestStore(applicationContext).markUserCancelled(requestId)
+            // User cancellation is terminal; platform-initiated stops never call this path.
+            ScanRequestStore(applicationContext).delete(requestId)
+            activeScanRequestId = null
         }
         WorkManager.getInstance(applicationContext).cancelUniqueWork(UserInitiatedScanWorker.UNIQUE_WORK_NAME)
     }

@@ -16,18 +16,13 @@ class ScanRequestStoreTest {
         get() = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun explicitUserCancellationIsMarkedAndRemovedWithoutAffectingOtherRequests() {
+    fun deletingCancelledRequestRemovesItsPersistedPayload() {
         val store = ScanRequestStore(context)
         val requestId = store.save(UserInitiatedScanWorker.KIND_FILES, emptyList(), emptyList())
-        try {
-            assertEquals(false, store.wasUserCancelled(requestId))
-            store.markUserCancelled(requestId)
-            assertEquals(true, store.wasUserCancelled(requestId))
-            assertNotNull(store.load(requestId))
-        } finally {
-            store.delete(requestId)
-        }
-        assertEquals(false, store.wasUserCancelled(requestId))
+        assertNotNull(store.load(requestId))
+
+        store.delete(requestId)
+
         assertNull(store.load(requestId))
     }
 
