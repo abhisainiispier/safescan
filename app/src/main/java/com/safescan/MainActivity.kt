@@ -22,7 +22,6 @@ import com.safescan.scanner.permissions.AppPermissionAudit
 import com.safescan.scanner.permissions.PermissionAuditEngine
 import com.safescan.scanner.scan.InstalledAppSource
 import com.safescan.scanner.scan.SafDocumentTreeWalker
-import com.safescan.scanner.scan.SavedDocumentSelectionPolicy
 import com.safescan.scanner.scan.ScanRequestStore
 import com.safescan.scanner.scan.ThreatActionHandler
 import com.safescan.scanner.scan.UserInitiatedScanWorker
@@ -60,7 +59,6 @@ class MainActivity : ComponentActivity() {
     private var folderListingJob: Job? = null
     @Volatile private var activeScanRequestId: String? = null
 
-    private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
     private val pendingUninstallPreferences by lazy { getSharedPreferences("safescan_pending_uninstall", MODE_PRIVATE) }
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -282,16 +280,13 @@ class MainActivity : ComponentActivity() {
                         treeUri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
-                    folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
                 } catch (_: SecurityException) {
                     // Fall back to durable read-only access when write access is not granted.
                     runCatching {
                         contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        folderPreferences.edit().putString("last_folder_uri", treeUri.toString()).apply()
-                    }.onFailure { folderPreferences.edit().remove("last_folder_uri").apply() }
+                    }
                 } catch (_: IllegalArgumentException) {
                     // The provider did not grant a persistable permission.
-                    folderPreferences.edit().remove("last_folder_uri").apply()
                 }
                 val traversal = withContext(Dispatchers.IO) {
                     documentTreeWalker.listFiles(contentResolver, treeUri)
@@ -327,7 +322,6 @@ class MainActivity : ComponentActivity() {
             mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.selected_file_scan_in_progress))
             try {
                 stopPermissionAudit()
-                val persistedUris = mutableSetOf<String>()
                 val documents = withContext(Dispatchers.IO) {
                     uris.map { uri ->
                         try {
@@ -335,12 +329,10 @@ class MainActivity : ComponentActivity() {
                                 uri,
                                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                             )
-                            persistedUris += uri.toString()
                         } catch (_: SecurityException) {
                             // Retain durable read access when the provider did not grant write access.
                             runCatching {
                                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                persistedUris += uri.toString()
                             }
                         } catch (_: IllegalArgumentException) {
                             // Some providers do not support persisting this document grant.
@@ -355,14 +347,6 @@ class MainActivity : ComponentActivity() {
                             ?: getString(R.string.selected_file)
                         com.safescan.scanner.scan.SelectedDocument(uri, name)
                     }
-                }
-                // Persist a multi-file selection only when every selected URI has
-                // a durable grant. Saving only the durable subset would cause later
-                // scans to omit files that had temporary grants in this session.
-                if (SavedDocumentSelectionPolicy.canReuse(uris.map { it.toString() }.toSet(), persistedUris)) {
-                    folderPreferences.edit().putStringSet("last_file_uris", persistedUris).apply()
-                } else {
-                    folderPreferences.edit().remove("last_file_uris").apply()
                 }
                 if (documents.isEmpty()) {
                     val message = getString(R.string.choose_at_least_one_file)
