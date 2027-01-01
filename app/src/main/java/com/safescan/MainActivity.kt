@@ -317,11 +317,17 @@ class MainActivity : ComponentActivity() {
                 }
                 enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents, warnings)
             } catch (cancelled: CancellationException) {
+                mutableScanState.value = DashboardScanState(
+                    title = getString(R.string.scan_cancelled),
+                    message = getString(R.string.folder_listing_cancelled)
+                )
                 throw cancelled
             } catch (error: Exception) {
                 val message = getString(R.string.folder_scan_failed, error.message ?: getString(R.string.unexpected_scan_error))
                 mutableScanState.value = DashboardScanState(title = getString(R.string.file_scan_could_not_start), message = message)
                 showFileScanMessage(message)
+            } finally {
+                folderListingJob = null
             }
         }
     }

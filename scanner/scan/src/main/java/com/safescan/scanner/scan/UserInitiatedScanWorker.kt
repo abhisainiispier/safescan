@@ -46,7 +46,10 @@ class UserInitiatedScanWorker @AssistedInject constructor(
 
             val flow = if (kind == KIND_QUICK) {
                 val apps = installedAppSource.getInstalledApps()
-                if (apps.isEmpty()) return failure("No visible apps were available to scan.")
+                if (apps.isEmpty()) {
+                    requestStore.delete(requestId)
+                    return failure("No visible apps were available to scan.")
+                }
                 scanCoordinator.quickScan(apps)
             } else {
                 val warnings = savedRequest.warnings
