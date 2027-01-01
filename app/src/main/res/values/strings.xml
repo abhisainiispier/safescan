@@ -106,6 +106,8 @@
     <string name="threats_found">Threats found</string>
     <string name="scan_needs_review">Scan needs review</string>
     <string name="scan_limitations_title">Scan limitations</string>
+    <string name="cancelling_folder_listing">Stopping folder listing…</string>
+    <string name="folder_listing_cancelled">Folder listing was cancelled. No file scan was started.</string>
     <string name="scan_complete">Scan complete</string>
     <string name="threats_detected">Threats detected</string>
     <string name="no_known_signature_matches">No known signature matches</string>

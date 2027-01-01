@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private val scanState = mutableScanState.asStateFlow()
     private val audits = mutableAudits.asStateFlow()
     private var permissionAuditJob: Job? = null
+    private var folderListingJob: Job? = null
 
     private val folderPreferences by lazy { getSharedPreferences("safescan_file_access", MODE_PRIVATE) }
     private val pendingUninstallPreferences by lazy { getSharedPreferences("safescan_pending_uninstall", MODE_PRIVATE) }
@@ -283,7 +284,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startFolderScan(treeUri: Uri) {
         if (mutableScanState.value.running) return
-        lifecycleScope.launch {
+        folderListingJob = lifecycleScope.launch {
             mutableScanState.value = DashboardScanState(running = true, title = getString(R.string.folder_scan_in_progress))
             try {
                 stopPermissionAudit()
@@ -386,6 +387,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun cancelScan() {
+        val listingJob = folderListingJob
+        if (listingJob?.isActive == true) {
+            mutableScanState.value = DashboardScanState(
+                title = getString(R.string.stopping_scan),
+                message = getString(R.string.cancelling_folder_listing)
+            )
+            listingJob.cancel()
+            return
+        }
         mutableScanState.value = mutableScanState.value.copy(
             title = getString(R.string.stopping_scan),
             message = getString(R.string.saving_scan_history)
