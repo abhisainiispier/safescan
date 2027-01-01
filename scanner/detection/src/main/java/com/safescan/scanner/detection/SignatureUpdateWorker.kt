@@ -131,7 +131,7 @@ class SignatureUpdateWorker @AssistedInject constructor(
         val connection = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
-            instanceFollowRedirects = false
+            instanceFollowRedirects = true
             requestMethod = "GET"
         }
         try {
