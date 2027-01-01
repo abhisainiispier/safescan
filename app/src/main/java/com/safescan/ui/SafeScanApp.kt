@@ -1311,6 +1311,7 @@ private fun scanStatusDescription(status: String, detections: Int, scannedItems:
 private fun formatTimestamp(epochMillis: Long): String =
     DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
 
+@Composable
 private fun formatScanDuration(startedAt: Long, completedAt: Long?): String {
     if (completedAt == null) return "In progress"
     val elapsedSeconds = ((completedAt - startedAt).coerceAtLeast(0L)) / 1_000L
