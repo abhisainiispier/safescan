@@ -1214,16 +1214,22 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val resultMessage = latestUpdate?.outputData?.getString("signature_update_message")
     val progressMessage = activeUpdate?.progress?.getString("signature_update_phase")
     val anyActiveUpdate = activeUpdate != null || activeClassifiedUpdate != null
+    val bothUpdatesFinished = !anyActiveUpdate &&
+        latestUpdate?.state?.isFinished == true &&
+        latestClassifiedUpdate?.state?.isFinished == true
     val updateStatus = when {
         anyActiveUpdate -> stringResource(R.string.checking_signed_definitions)
-        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
+        showManualUpdateResult && isNewManualResult && bothUpdatesFinished &&
+            (latestUpdate?.state == WorkInfo.State.FAILED || latestClassifiedUpdate?.state == WorkInfo.State.FAILED) ->
+            stringResource(R.string.update_failed_validation)
+        showManualUpdateResult && isNewManualResult && bothUpdatesFinished && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UPDATED" ->
             stringResource(R.string.definitions_updated, resultVersion)
-        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
+        showManualUpdateResult && isNewManualResult && bothUpdatesFinished && latestUpdate?.state == WorkInfo.State.SUCCEEDED && resultStatus == "UP_TO_DATE" ->
             stringResource(R.string.already_up_to_date)
-        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.SUCCEEDED -> stringResource(R.string.update_check_completed)
-        showManualUpdateResult && isNewManualResult && (latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED") ->
+        showManualUpdateResult && isNewManualResult && bothUpdatesFinished && latestUpdate?.state == WorkInfo.State.SUCCEEDED -> stringResource(R.string.update_check_completed)
+        showManualUpdateResult && isNewManualResult && bothUpdatesFinished && (latestUpdate?.state == WorkInfo.State.FAILED || resultStatus == "FAILED") ->
             resultMessage ?: stringResource(R.string.update_failed_validation)
-        showManualUpdateResult && isNewManualResult && latestUpdate?.state == WorkInfo.State.CANCELLED -> stringResource(R.string.update_check_cancelled)
+        showManualUpdateResult && isNewManualResult && bothUpdatesFinished && latestUpdate?.state == WorkInfo.State.CANCELLED -> stringResource(R.string.update_check_cancelled)
         else -> null
     }
     val configured = SignatureUpdateConfig.FEED_URL.isNotBlank() &&
