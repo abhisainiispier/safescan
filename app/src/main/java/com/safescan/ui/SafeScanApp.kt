@@ -1191,6 +1191,12 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
     val updateWork by remember(context) {
         WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("safescan-signature-update-now")
     }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val classifiedUpdateWork by remember(context) {
+        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow("safescan-classified-signature-update-now")
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeClassifiedUpdate = classifiedUpdateWork.firstOrNull { !it.state.isFinished }
+    val latestClassifiedUpdate = classifiedUpdateWork.firstOrNull()
+
     val activeUpdate = updateWork.firstOrNull { !it.state.isFinished }
     val latestUpdate = updateWork.firstOrNull()
     var showManualUpdateResult by remember { mutableStateOf(false) }
@@ -1280,6 +1286,24 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         }
                     }
                     Text(stringResource(if (configured) R.string.automatic_updates_daily else R.string.signed_feed_not_configured), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (activeClassifiedUpdate != null || latestClassifiedUpdate != null) {
+                        val classifiedMessage = when {
+                            activeClassifiedUpdate?.state == WorkInfo.State.ENQUEUED -> "Classified definitions update queued"
+                            activeClassifiedUpdate?.state == WorkInfo.State.RUNNING ->
+                                activeClassifiedUpdate.progress.getString("classified_update_phase") ?: "Updating malicious and benign definitions"
+                            latestClassifiedUpdate?.state == WorkInfo.State.SUCCEEDED -> {
+                                val maliciousCount = latestClassifiedUpdate.outputData.getInt("classified_malicious_count", 0)
+                                val benignCount = latestClassifiedUpdate.outputData.getInt("classified_benign_count", 0)
+                                "Research labels installed: $maliciousCount malicious, $benignCount benign"
+                            }
+                            latestClassifiedUpdate?.state == WorkInfo.State.FAILED ->
+                                latestClassifiedUpdate.outputData.getString("classified_update_message") ?: "Classified definitions update failed"
+                            else -> null
+                        }
+                        classifiedMessage?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     updateStatus?.let { status ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (activeUpdate?.state == WorkInfo.State.RUNNING) {
@@ -1307,18 +1331,18 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                             showManualUpdateResult = true
                             SignatureUpdateScheduler.updateNow(context)
                         },
-                        enabled = configured && activeUpdate == null,
+                        enabled = configured && activeUpdate == null && activeClassifiedUpdate == null,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            when (activeUpdate?.state) {
+                            when {\n                                activeUpdate?.state == WorkInfo.State.ENQUEUED || activeClassifiedUpdate?.state == WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued)\n                                activeUpdate?.state == WorkInfo.State.RUNNING || activeClassifiedUpdate?.state == WorkInfo.State.RUNNING -> stringResource(R.string.updating)\n                                else -> stringResource(R.string.update_now)\n                            }\n                            /* old-state mapping removed */\n                            when (activeUpdate?.state) {
                                 WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued)
                                 WorkInfo.State.RUNNING -> stringResource(R.string.updating)
                                 else -> stringResource(R.string.update_now)
-                            },
+                            }*/,
                             fontWeight = FontWeight.Bold
                         )
                     }
