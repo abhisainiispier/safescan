@@ -34,7 +34,7 @@ class ScanRequestStore(context: Context) {
                 output.writeString(document.displayName)
             }
             output.writeInt(warnings.size)
-            warnings.forEach(output::writeString)
+            warnings.forEach { warning -> output.writeString(warning) }
             output.flush()
         }
         if (!temporary.renameTo(destination)) {
