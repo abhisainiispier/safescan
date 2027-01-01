@@ -187,6 +187,13 @@
     <string name="file_scanner_title">Scan folder</string>
     <string name="files_and_folders">Include subfolders</string>
     <string name="choose_files_to_scan">Choose one or more</string>
+    <string name="selection_ready">Selection ready</string>
+    <string name="files_selection_ready">Review selected files</string>
+    <string name="folder_selection_ready">Review folder contents</string>
+    <string name="selection_preview_count">%1$d item(s) selected for scanning</string>
+    <string name="selection_preview_more">and %1$d more</string>
+    <string name="start_scan">Start scan</string>
+    <string name="selection_cancelled">Selection cancelled</string>
     <string name="scan_history_title">Scan history</string>
     <string name="view_previous_scan_results">View previous scan results</string>
     <string name="automatic_app_protection_scanning">Scanning</string>
