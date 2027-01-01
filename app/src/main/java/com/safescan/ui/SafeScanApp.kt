@@ -1099,6 +1099,7 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, checkedTotal: Int, de
                                     Text(
                                         when (finding.riskLevel.uppercase()) {
                                             "MALICIOUS" -> stringResource(R.string.confirmed_signature_match)
+                                            "KNOWN_BENIGN" -> "Dataset-labelled benign match — not a safety guarantee"
                                             "NOT_SCANNED" -> stringResource(R.string.not_fully_checked_verdict)
                                             else -> finding.itemType.replace('_', ' ')
                                         },
