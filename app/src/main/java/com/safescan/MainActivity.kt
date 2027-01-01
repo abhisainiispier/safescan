@@ -227,6 +227,9 @@ class MainActivity : ComponentActivity() {
                 .getWorkInfosForUniqueWorkFlow(UserInitiatedScanWorker.UNIQUE_WORK_NAME)
                 .collect { workInfos ->
                     val work = workInfos.firstOrNull { !it.state.isFinished } ?: workInfos.firstOrNull() ?: return@collect
+                    if (!work.state.isFinished) {
+                        activeScanRequestId = work.inputData.getString(UserInitiatedScanWorker.KEY_REQUEST_ID)
+                    }
                     when (work.state) {
                         WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
                             mutableScanState.value = mutableScanState.value.copy(running = true, title = getString(R.string.scan_queued))
