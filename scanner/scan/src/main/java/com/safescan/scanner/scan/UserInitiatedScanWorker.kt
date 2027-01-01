@@ -69,6 +69,7 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                     is ScanProgress.ItemCompleted -> {
                         scanned = progress.completed
                         total = progress.total
+                        if (progress.risk == ScanRisk.MALICIOUS) detections++
                         publish(progress.scanId, scanned, total, progress.name, detections, errors)
                     }
                     is ScanProgress.Finished -> {
@@ -90,7 +91,8 @@ class UserInitiatedScanWorker @AssistedInject constructor(
                     .build()
             )
         } catch (cancelled: CancellationException) {
-            inputData.getString(KEY_REQUEST_ID)?.let { ScanRequestStore(applicationContext).delete(it) }
+            // WorkManager may stop and reschedule this worker. Keep the durable request
+            // until a terminal success or failure so the replacement attempt can reload it.
             throw cancelled
         } catch (error: Exception) {
             inputData.getString(KEY_REQUEST_ID)?.let { ScanRequestStore(applicationContext).delete(it) }

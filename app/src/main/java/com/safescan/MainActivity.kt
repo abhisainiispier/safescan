@@ -192,16 +192,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun enqueueUserScan(
+    private suspend fun enqueueUserScan(
         kind: String,
         documents: List<com.safescan.scanner.scan.SelectedDocument> = emptyList(),
         warnings: List<String> = emptyList()
     ) {
-        val requestId = ScanRequestStore(applicationContext).save(
-            kind = kind,
-            documents = documents,
-            warnings = warnings
-        )
+        val requestId = withContext(Dispatchers.IO) {
+            ScanRequestStore(applicationContext).save(
+                kind = kind,
+                documents = documents,
+                warnings = warnings
+            )
+        }
         val input = Data.Builder()
             .putString(UserInitiatedScanWorker.KEY_KIND, kind)
             .putString(UserInitiatedScanWorker.KEY_REQUEST_ID, requestId)
@@ -268,7 +270,11 @@ class MainActivity : ComponentActivity() {
                         WorkInfo.State.FAILED -> {
                             val message = work.outputData.getString(UserInitiatedScanWorker.KEY_ERROR)
                                 ?: getString(R.string.unexpected_scan_error)
-                            mutableScanState.value = DashboardScanState(title = getString(R.string.scan_could_not_start), message = message)
+                            mutableScanState.value = DashboardScanState(
+                                title = getString(R.string.scan_could_not_start),
+                                message = message,
+                                definitionsUnavailable = message.startsWith("Virus definitions are missing or outdated", ignoreCase = true)
+                            )
                         }
                         WorkInfo.State.CANCELLED -> {
                             mutableScanState.value = mutableScanState.value.copy(

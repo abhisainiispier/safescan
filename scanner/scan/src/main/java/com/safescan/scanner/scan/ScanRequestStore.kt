@@ -2,6 +2,8 @@ package com.safescan.scanner.scan
 
 import android.content.Context
 import android.net.Uri
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -25,7 +27,7 @@ class ScanRequestStore(context: Context) {
         val id = UUID.randomUUID().toString()
         val destination = fileFor(id)
         val temporary = File(directory, "$id.tmp")
-        DataOutputStream(FileOutputStream(temporary)).use { output ->
+        DataOutputStream(BufferedOutputStream(FileOutputStream(temporary))).use { output ->
             output.writeInt(FORMAT_VERSION)
             output.writeString(kind)
             output.writeInt(documents.size)
@@ -50,7 +52,7 @@ class ScanRequestStore(context: Context) {
         val file = fileFor(id)
         if (!file.isFile) return null
         return runCatching {
-            DataInputStream(FileInputStream(file)).use { input ->
+            DataInputStream(BufferedInputStream(FileInputStream(file))).use { input ->
                 require(input.readInt() == FORMAT_VERSION) { "Unsupported scan request format." }
                 val kind = input.readString()
                 val documentCount = input.readInt().also { require(it in 0..MAX_DOCUMENTS) }

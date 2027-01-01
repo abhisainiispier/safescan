@@ -63,6 +63,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -109,6 +110,7 @@ data class DashboardScanState(
     val hasScanResult: Boolean = false,
     val latestItem: String? = null,
     val message: String? = null,
+    val definitionsUnavailable: Boolean = false,
     val auditRunning: Boolean = false,
     val auditCompleted: Int = 0,
     val auditTotal: Int = 0
@@ -132,6 +134,7 @@ fun SafeScanApp(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
     val activeTab = AppTab.valueOf(selectedTab)
+    BackHandler(enabled = activeTab != AppTab.HOME) { selectedTab = AppTab.HOME.name }
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingFinding by remember { mutableStateOf<ScanFindingEntity?>(null) }
     var historyLimit by rememberSaveable { mutableStateOf(100) }
@@ -311,7 +314,7 @@ private fun SmartScanScreen(
             MetricPill(stringResource(R.string.threats), if (scanState.hasScanResult) scanState.detections.toString() else "—", Icons.Default.WarningAmber)
             MetricPill(stringResource(R.string.review), if (scanState.hasScanResult) scanState.errors.toString() else "—", Icons.Default.ManageSearch)
         }
-        if (!scanState.running && scanState.message?.contains("definition", ignoreCase = true) == true) {
+        if (!scanState.running && scanState.definitionsUnavailable) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
