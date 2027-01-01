@@ -62,9 +62,12 @@
     <string name="all_filter">All</string>
     <string name="granted_filter">Granted</string>
     <string name="high_risk">High risk</string>
+    <string name="medium_risk">Medium risk</string>
     <string name="risk_counts">%1$d high · %2$d medium</string>
     <string name="permission_granted_risk">%1$s · %2$s risk</string>
     <string name="not_granted">Not granted</string>
+    <string name="show_all_permissions">%1$d permissions — show all</string>
+    <string name="show_fewer_permissions">Show fewer permissions</string>
     <string name="more_flagged_permissions">%1$d more flagged permissions</string>
     <string name="show_fewer_apps">Show fewer apps</string>
     <string name="show_all_flagged_apps">Show all %1$d flagged apps</string>

@@ -392,6 +392,7 @@ private fun HomeScreen(
     var showPermissionDetails by rememberSaveable { mutableStateOf(false) }
     var permissionFilter by rememberSaveable { mutableStateOf("ALL") }
     var showAllFlaggedApps by rememberSaveable { mutableStateOf(false) }
+    var expandedPermissionFindings by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val dashboardProgress by animateFloatAsState(
         targetValue = scanState.progress,
         animationSpec = tween(durationMillis = 420),
@@ -600,12 +601,14 @@ private fun HomeScreen(
                                 FilterChip(selected = permissionFilter == "ALL", onClick = { permissionFilter = "ALL" }, label = { Text(stringResource(R.string.all_filter)) })
                                 FilterChip(selected = permissionFilter == "GRANTED", onClick = { permissionFilter = "GRANTED" }, label = { Text(stringResource(R.string.granted_filter)) })
                                 FilterChip(selected = permissionFilter == "HIGH", onClick = { permissionFilter = "HIGH" }, label = { Text(stringResource(R.string.high_risk)) })
+                                FilterChip(selected = permissionFilter == "MEDIUM", onClick = { permissionFilter = "MEDIUM" }, label = { Text(stringResource(R.string.medium_risk)) })
                             }
                             val visibleAudits = appsWithFindings.mapNotNull { audit ->
                                 val filtered = audit.findings.filter { finding ->
                                     when (permissionFilter) {
                                         "GRANTED" -> finding.granted
                                         "HIGH" -> finding.risk.name == "HIGH"
+                                        "MEDIUM" -> finding.risk.name == "MEDIUM"
                                         else -> true
                                     }
                                 }
@@ -626,7 +629,9 @@ private fun HomeScreen(
                                             Text(audit.appName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                             Text(stringResource(R.string.risk_counts, audit.highRiskCount, audit.mediumRiskCount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        audit.findings.sortedBy { if (it.risk.name == "HIGH") 0 else 1 }.take(8).forEach { finding ->
+                                        val sortedFindings = audit.findings.sortedBy { if (it.risk.name == "HIGH") 0 else 1 }
+                                        val findingsExpanded = audit.packageName in expandedPermissionFindings
+                                        sortedFindings.take(if (findingsExpanded) sortedFindings.size else 8).forEach { finding ->
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.Top,
@@ -649,8 +654,22 @@ private fun HomeScreen(
                                                 }
                                             }
                                         }
-                                        if (audit.findings.size > 8) {
-                                            Text(stringResource(R.string.more_flagged_permissions, audit.findings.size - 8), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (sortedFindings.size > 8) {
+                                            TextButton(
+                                                onClick = {
+                                                    expandedPermissionFindings = if (findingsExpanded) {
+                                                        expandedPermissionFindings - audit.packageName
+                                                    } else {
+                                                        expandedPermissionFindings + audit.packageName
+                                                    }
+                                                },
+                                                modifier = Modifier.align(Alignment.Start)
+                                            ) {
+                                                Text(
+                                                    if (findingsExpanded) stringResource(R.string.show_fewer_permissions)
+                                                    else stringResource(R.string.show_all_permissions, sortedFindings.size)
+                                                )
+                                            }
                                         }
                                     }
                                 }
