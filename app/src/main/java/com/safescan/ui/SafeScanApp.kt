@@ -228,7 +228,7 @@ private fun SmartScanScreen(
     ) {
         Text(stringResource(R.string.quick_scan), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            if (scanState.running && scanState.title.contains("Quick", ignoreCase = true)) stringResource(R.string.checking_installed_apps_for_threats) else if (scanState.running) scanState.title else stringResource(R.string.scan_installed_apps),
+            if (scanState.running) scanState.title else stringResource(R.string.scan_installed_apps),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Surface(
@@ -243,13 +243,22 @@ private fun SmartScanScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(modifier = Modifier.size(190.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        progress = { animatedProgress },
-                        modifier = Modifier.fillMaxSize(),
-                        strokeWidth = 9.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    if (scanState.running && scanState.total <= 0) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.fillMaxSize(),
+                            strokeWidth = 9.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier.fillMaxSize(),
+                            strokeWidth = 9.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(
                             imageVector = when {
@@ -403,7 +412,11 @@ private fun HomeScreen(
                         }
                     }
                     if (scanState.running) {
-                        LinearProgressIndicator(progress = { dashboardProgress }, modifier = Modifier.fillMaxWidth())
+                        if (scanState.total > 0) {
+                            LinearProgressIndicator(progress = { dashboardProgress }, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.progress_checked, scanState.completed, scanState.total), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = onCancelScan) { Text(stringResource(R.string.cancel)) }
