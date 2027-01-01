@@ -66,6 +66,37 @@ class SafeScanDatabaseTest {
     }
 
     @Test
+    fun historyTotalsAggregateEveryStoredSession() = kotlinx.coroutines.runBlocking {
+        val dao = database.scanSessionDao()
+        dao.insertOrReplace(
+            ScanSessionEntity(
+                scanId = "history-total-1",
+                scanType = "FILE",
+                startedAtEpochMillis = 100L,
+                status = "COMPLETED",
+                scannedItemCount = 12,
+                detectionCount = 2
+            )
+        )
+        dao.insertOrReplace(
+            ScanSessionEntity(
+                scanId = "history-total-2",
+                scanType = "QUICK",
+                startedAtEpochMillis = 200L,
+                status = "COMPLETED",
+                scannedItemCount = 25,
+                detectionCount = 1
+            )
+        )
+
+        val totals = kotlinx.coroutines.flow.first(dao.observeHistoryTotals())
+
+        assertEquals(2, totals.scanCount)
+        assertEquals(37, totals.itemsChecked)
+        assertEquals(3, totals.threats)
+    }
+
+    @Test
     fun replacingSignatureSourceInstallsCompleteVerifiedSnapshot() = kotlinx.coroutines.runBlocking {
         val dao = database.malwareSignatureDao()
         val source = "test-source"
