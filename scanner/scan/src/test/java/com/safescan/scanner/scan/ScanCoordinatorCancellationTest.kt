@@ -2,6 +2,7 @@ package com.safescan.scanner.scan
 
 import com.safescan.core.database.dao.FileFingerprintDao
 import com.safescan.core.database.dao.ScanFindingDao
+import com.safescan.core.database.dao.ScanHistoryTotals
 import com.safescan.core.database.dao.ScanSessionDao
 import com.safescan.core.database.dao.ScanSessionWithFindings
 import com.safescan.core.database.entity.FileFingerprintEntity
