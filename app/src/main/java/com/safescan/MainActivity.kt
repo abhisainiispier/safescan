@@ -29,6 +29,7 @@ import com.safescan.core.database.entity.ScanFindingEntity
 import com.safescan.ui.FindingResolutionPolicy
 import com.safescan.ui.DashboardScanState
 import com.safescan.ui.SafeScanApp
+import com.safescan.ui.ScanSelectionPreview
 import com.safescan.ui.theme.SafeScanTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -53,8 +54,12 @@ class MainActivity : ComponentActivity() {
 
     private val mutableScanState = MutableStateFlow(DashboardScanState())
     private val mutableAudits = MutableStateFlow<List<AppPermissionAudit>>(emptyList())
+    private val mutableSelectionPreview = MutableStateFlow<ScanSelectionPreview?>(null)
     private val scanState = mutableScanState.asStateFlow()
     private val audits = mutableAudits.asStateFlow()
+    private val selectionPreview = mutableSelectionPreview.asStateFlow()
+    private var pendingDocuments: List<com.safescan.scanner.scan.SelectedDocument> = emptyList()
+    private var pendingWarnings: List<String> = emptyList()
     private var permissionAuditJob: Job? = null
     private var folderListingJob: Job? = null
     @Volatile private var activeScanRequestId: String? = null
@@ -101,6 +106,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val currentScan = scanState.collectAsStateWithLifecycle().value
             val currentAudits = audits.collectAsStateWithLifecycle().value
+            val currentSelectionPreview = selectionPreview.collectAsStateWithLifecycle().value
             SafeScanTheme {
                 Surface {
                     SafeScanApp(
@@ -111,6 +117,9 @@ class MainActivity : ComponentActivity() {
                         onCancelScan = ::cancelScan,
                         onFolderScan = ::requestFolderScan,
                         onIndividualFileScan = ::requestFileScan,
+                        selectionPreview = currentSelectionPreview,
+                        onConfirmSelection = ::confirmPendingSelection,
+                        onDismissSelection = ::dismissPendingSelection,
                         onPermissionAudit = ::startPermissionAudit,
                         onCancelPermissionAudit = ::cancelPermissionAudit,
                         onFindingAction = ::performFindingAction
@@ -362,6 +371,32 @@ class MainActivity : ComponentActivity() {
                 mutableScanState.value = DashboardScanState(title = getString(R.string.file_scan_could_not_start), message = message)
                 showFileScanMessage(message)
             }
+        }
+    }
+
+    private fun confirmPendingSelection() {
+        val documents = pendingDocuments
+        if (documents.isEmpty() || mutableScanState.value.running) return
+        val warnings = pendingWarnings
+        mutableSelectionPreview.value = null
+        pendingDocuments = emptyList()
+        pendingWarnings = emptyList()
+        lifecycleScope.launch {
+            stopPermissionAudit()
+            mutableScanState.value = DashboardScanState(
+                running = true,
+                title = getString(R.string.selected_file_scan_in_progress)
+            )
+            enqueueUserScan(UserInitiatedScanWorker.KIND_FILES, documents, warnings)
+        }
+    }
+
+    private fun dismissPendingSelection() {
+        mutableSelectionPreview.value = null
+        pendingDocuments = emptyList()
+        pendingWarnings = emptyList()
+        if (!mutableScanState.value.running) {
+            mutableScanState.value = DashboardScanState(title = getString(R.string.selection_cancelled))
         }
     }
 
