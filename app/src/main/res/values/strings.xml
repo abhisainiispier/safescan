@@ -252,4 +252,6 @@
     <string name="settings_tab">Settings</string>
     <string name="copy_sha256">Copy SHA-256 hash</string>
     <string name="view_details_accessibility">View scan details</string>
+    <string name="configured_status">Configured</string>
+    <string name="unavailable_status">Unavailable</string>
 </resources>

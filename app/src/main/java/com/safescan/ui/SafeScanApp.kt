@@ -788,8 +788,6 @@ private fun HistoryScreen(history: List<ScanHistoryEntry>, totalHistoryCount: In
         history.flatMap { entry -> entry.findings.map { finding -> finding.riskLevel } }
     )
     val detectionTotal = verdictSummary.confirmedThreats
-    val noKnownMatchTotal = verdictSummary.noKnownMatch
-    val notScannedTotal = verdictSummary.notScanned
     val reviewTotal = history.count { entry ->
         !entry.session.errorMessage.isNullOrBlank() ||
             entry.findings.any { it.riskLevel == "NOT_SCANNED" } ||
@@ -1116,9 +1114,14 @@ private fun StatusTag(value: String) {
     val attention = normalized in setOf("MALICIOUS", "CANCELLED", "COMPLETED_WITH_ERRORS", "NOT_SCANNED", "ERROR", "FAILED", "UNAVAILABLE", "RUNNING")
     val container = if (attention) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (attention) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    val displayValue = when (normalized) {
+        "CONFIGURED" -> stringResource(R.string.configured_status)
+        "UNAVAILABLE" -> stringResource(R.string.unavailable_status)
+        else -> normalized.replace('_', ' ')
+    }
     Surface(shape = RoundedCornerShape(50), color = container) {
         Text(
-            normalized.replace('_', ' '),
+            displayValue,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             color = content,
             style = MaterialTheme.typography.labelSmall,
@@ -1255,11 +1258,12 @@ private fun SignatureSettingsScreen(contentPadding: PaddingValues) {
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
                         Text(
                             when (activeUpdate?.state) {
                                 WorkInfo.State.ENQUEUED -> stringResource(R.string.update_queued)
                                 WorkInfo.State.RUNNING -> stringResource(R.string.updating)
-                                else -> "  " + stringResource(R.string.update_now)
+                                else -> stringResource(R.string.update_now)
                             },
                             fontWeight = FontWeight.Bold
                         )
@@ -1317,26 +1321,9 @@ private fun SettingsFeature(icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
 }
 
-@Composable
-private fun scanStatusDescription(status: String, detections: Int, scannedItems: Int): String =
-    when (status.uppercase()) {
-        "RUNNING" -> stringResource(R.string.scan_still_in_progress)
-        "COMPLETED" -> if (detections > 0) {
-            stringResource(R.string.known_threat_matches_found, detections)
-        } else {
-            stringResource(R.string.no_signature_matches_count, scannedItems)
-        }
-        "COMPLETED_WITH_ERRORS" -> stringResource(R.string.scan_finished_with_errors)
-        "CANCELLED" -> stringResource(R.string.scan_was_cancelled)
-        "FAILED", "ERROR" -> stringResource(R.string.scan_did_not_finish)
-        "NOT_SCANNED" -> stringResource(R.string.some_items_not_scanned)
-        else -> stringResource(R.string.scan_status_format, status.replace('_', ' ').lowercase())
-    }
-
 private fun formatTimestamp(epochMillis: Long): String =
     DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
 
-@Composable
 @Composable
 private fun formatScanDuration(startedAt: Long, completedAt: Long?): String {
     if (completedAt == null) return stringResource(R.string.scan_in_progress_duration)
