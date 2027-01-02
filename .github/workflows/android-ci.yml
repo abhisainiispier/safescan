@@ -43,6 +43,7 @@ jobs:
           release=false
           scan_instrumentation=false
           database_instrumentation=false
+          detection_instrumentation=false
           unit_tests=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -79,7 +80,7 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  README.md|app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  README.md|app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|scanner/*/build.gradle.kts|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     build_apk=true
                     ;;
                 esac
@@ -87,12 +88,15 @@ jobs:
                   scanner/scan/src/androidTest/*)
                     scan_instrumentation=true
                     ;;
+                  scanner/detection/src/androidTest/*)
+                    detection_instrumentation=true
+                    ;;
                   core/database/src/androidTest/*)
                     database_instrumentation=true
                     ;;
                 esac
                 case "$file" in
-                  README.md|app/src/main/*|app/src/test/*|core/*/src/main/*|core/*/src/test/*|scanner/*/src/main/*|scanner/*/src/test/*|feature/*/src/main/*|feature/*/src/test/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  README.md|app/src/main/*|app/src/test/*|core/*/src/main/*|core/*/src/test/*|scanner/*/src/main/*|scanner/*/src/test/*|scanner/detection/src/androidTest/*|feature/*/src/main/*|feature/*/src/test/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     unit_tests=true
                     ;;
                 esac
@@ -123,6 +127,7 @@ jobs:
             echo "release=$release"
             echo "scan_instrumentation=$scan_instrumentation"
             echo "database_instrumentation=$database_instrumentation"
+            echo "detection_instrumentation=$detection_instrumentation"
             echo "unit_tests=$unit_tests"
           } >> "$GITHUB_OUTPUT"
 
@@ -206,6 +211,26 @@ jobs:
       - name: Compile database instrumentation tests
         if: steps.changes.outputs.database_instrumentation == 'true'
         run: ./gradlew :core:database:compileDebugAndroidTestKotlin --stacktrace
+
+      - name: Compile detection instrumentation tests
+        if: steps.changes.outputs.detection_instrumentation == 'true'
+        run: ./gradlew :scanner:detection:compileDebugAndroidTestKotlin --stacktrace
+
+      - name: Run detection instrumentation tests on Android emulator
+        if: steps.changes.outputs.detection_instrumentation == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: yes
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          force-avd-creation: true
+          emulator-boot-timeout: 600
+          script: ./gradlew :scanner:detection:connectedDebugAndroidTest --stacktrace
 
       - name: Assemble debug APK
         if: steps.changes.outputs.build_apk == 'true' && steps.changes.outputs.unit_tests != 'true'
