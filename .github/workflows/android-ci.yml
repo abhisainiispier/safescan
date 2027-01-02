@@ -96,7 +96,7 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  README.md|app/src/main/*|app/src/test/*|core/*/src/main/*|core/*/src/test/*|scanner/*/src/main/*|scanner/*/src/test/*|feature/*/src/main/*|feature/*/src/test/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  README.md|app/src/main/*|app/src/test/*|core/*/src/main/*|core/*/src/test/*|scanner/*/src/main/*|scanner/*/src/test/*|scanner/detection/src/androidTest/*|feature/*/src/main/*|feature/*/src/test/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     unit_tests=true
                     ;;
                 esac
@@ -215,6 +215,15 @@ jobs:
       - name: Compile detection instrumentation tests
         if: steps.changes.outputs.detection_instrumentation == 'true'
         run: ./gradlew :scanner:detection:compileDebugAndroidTestKotlin --stacktrace
+
+      - name: Run detection instrumentation tests on Android emulator
+        if: steps.changes.outputs.detection_instrumentation == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: ./gradlew :scanner:detection:connectedDebugAndroidTest --stacktrace
 
       - name: Assemble debug APK
         if: steps.changes.outputs.build_apk == 'true' && steps.changes.outputs.unit_tests != 'true'
