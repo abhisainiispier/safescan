@@ -43,6 +43,7 @@ jobs:
           release=false
           scan_instrumentation=false
           database_instrumentation=false
+          detection_instrumentation=false
           unit_tests=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
@@ -87,6 +88,9 @@ jobs:
                   scanner/scan/src/androidTest/*)
                     scan_instrumentation=true
                     ;;
+                  scanner/detection/src/androidTest/*)
+                    detection_instrumentation=true
+                    ;;
                   core/database/src/androidTest/*)
                     database_instrumentation=true
                     ;;
@@ -123,6 +127,7 @@ jobs:
             echo "release=$release"
             echo "scan_instrumentation=$scan_instrumentation"
             echo "database_instrumentation=$database_instrumentation"
+            echo "detection_instrumentation=$detection_instrumentation"
             echo "unit_tests=$unit_tests"
           } >> "$GITHUB_OUTPUT"
 
@@ -206,6 +211,10 @@ jobs:
       - name: Compile database instrumentation tests
         if: steps.changes.outputs.database_instrumentation == 'true'
         run: ./gradlew :core:database:compileDebugAndroidTestKotlin --stacktrace
+
+      - name: Compile detection instrumentation tests
+        if: steps.changes.outputs.detection_instrumentation == 'true'
+        run: ./gradlew :scanner:detection:compileDebugAndroidTestKotlin --stacktrace
 
       - name: Assemble debug APK
         if: steps.changes.outputs.build_apk == 'true' && steps.changes.outputs.unit_tests != 'true'
