@@ -80,7 +80,7 @@ jobs:
                     ;;
                 esac
                 case "$file" in
-                  README.md|app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
+                  README.md|app/src/main/*|app/build.gradle.kts|core/*/src/main/*|scanner/*/src/main/*|scanner/*/build.gradle.kts|feature/*/src/main/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|gradle/libs.versions.toml)
                     build_apk=true
                     ;;
                 esac
